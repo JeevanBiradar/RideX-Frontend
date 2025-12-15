@@ -1,0 +1,517 @@
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  User, Car, Power, MapPin, Crosshair, ArrowLeft, Navigation, AlertTriangle, CheckCircle, Wallet
+} from 'lucide-react';
+import { registerDriver, checkDriverStatus, completeRide } from './services/api';
+
+const DriverPortal = ({ onBack }) => {
+  // STEPS: 0=Login, 1=Dashboard, 2=ActiveRide, 3=Registration, 4=Success
+  const [step, setStep] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  // Login State
+  const [mobile, setMobile] = useState('');
+
+  // Dashboard State
+  const [driverData, setDriverData] = useState(null);
+  const [isOnline, setIsOnline] = useState(false);
+
+  // Modal States
+  const [showConfirmEnd, setShowConfirmEnd] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [earnedAmount, setEarnedAmount] = useState(0);
+
+  // Registration Form Data
+  const [formData, setFormData] = useState({
+    name: '', age: '', gender: 'Male', mobileNo: '', mail: '', licenseNo: '', upiId: '',
+    vehicleName: '', vehicleNo: '', type: 'Sedan', model: '',
+    capacity: '', pricePerKm: '', averageSpeed: '',
+    latitude: '', longitude: ''
+  });
+
+  // QR State
+  const [showQr, setShowQr] = useState(false);
+  const [qrData, setQrData] = useState(null);
+  const [qrLoading, setQrLoading] = useState(false);
+
+  // Helper for QR
+  const handleShowQr = async () => {
+    if (!driverData?.currentRide) return;
+    const ride = driverData.currentRide;
+
+    setQrLoading(true);
+    setShowQr(true);
+    try {
+      const { generateUpiQr } = require('./services/api');
+      const res = await generateUpiQr(ride.bookingId);
+      setQrData(res.data.data);
+    } catch (err) {
+      alert("Failed to load QR code. Please collect Cash by checking payment status.");
+      setShowQr(false);
+    } finally {
+      setQrLoading(false);
+    }
+  };
+
+  // --- 1. HANDLE COMPLETE RIDE ---
+  // --- 1. HANDLE COMPLETE RIDE ---
+  // Trigger Confirmation Modal
+  const handleCompleteRide = () => {
+    if (!driverData?.currentRide) return;
+    setShowConfirmEnd(true);
+  };
+
+  // Actual API Call after Confirmation
+  const confirmEndRide = async () => {
+    setLoading(true);
+    setShowConfirmEnd(false); // Close confirm, show loader if needed
+    try {
+      const fare = driverData.currentRide.fare;
+      await completeRide(driverData.currentRide.bookingId);
+
+      // Update local state for success modal (show earnings)
+      setEarnedAmount(fare);
+      setShowSuccessModal(true);
+
+      // Refresh Status in background
+      const response = await checkDriverStatus(mobile);
+      const data = response.data.data;
+      setDriverData(data);
+      setIsOnline(data.online);
+
+    } catch (err) {
+      alert("Failed to complete ride. Check network.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const closeSuccessModal = () => {
+    setShowSuccessModal(false);
+    setStep(1); // Go to Dashboard
+  };
+
+  // --- 2. LOGIN / STATUS CHECK ---
+  const handleCheckStatus = async (e) => {
+    if (e) e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await checkDriverStatus(mobile);
+      const data = response.data.data;
+
+      setDriverData(data);
+      setIsOnline(data.online);
+
+      if (data.currentRide) {
+        setStep(2); // Go to Active Ride Screen
+      } else {
+        setStep(1); // Go to Dashboard
+      }
+
+    } catch (err) {
+      if (err.response?.status === 404) {
+        // Driver not found -> Pre-fill mobile and go to Register
+        setFormData(prev => ({ ...prev, mobileNo: mobile }));
+        setStep(3);
+      } else {
+        setError('Connection failed. Server might be down.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --- 3. HELPERS ---
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const detectLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setFormData(prev => ({
+            ...prev,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          }));
+        },
+        () => alert("Location access denied. Please enter manually.")
+      );
+    }
+  };
+
+  // --- 4. SUBMIT REGISTRATION ---
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const payload = {
+        ...formData,
+        licenceNo: formData.licenseNo, // Key match fix for backend
+        age: parseInt(formData.age),
+        mobileNo: parseInt(formData.mobileNo),
+        capacity: parseInt(formData.capacity),
+        pricePerKm: parseFloat(formData.pricePerKm),
+        averageSpeed: parseInt(formData.averageSpeed),
+        latitude: parseFloat(formData.latitude),
+        longitude: parseFloat(formData.longitude)
+      };
+
+      await registerDriver(payload);
+      setStep(4); // Success
+    } catch (err) {
+      setError(err.response?.data?.message || 'Registration failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --- RENDERERS ---
+
+  // STEP 0: LOGIN
+  const renderLogin = () => (
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-md w-full glass-panel p-8 relative">
+      <button onClick={onBack} className="absolute top-6 left-6 text-gray-400 hover:text-white"><ArrowLeft size={20} /></button>
+      <div className="text-center mb-8">
+        <div className="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+          <Car className="text-purple-400" size={32} />
+        </div>
+        <h2 className="text-2xl font-bold">Driver Portal</h2>
+        <p className="text-gray-400">Login to manage rides</p>
+      </div>
+      <form onSubmit={handleCheckStatus} className="space-y-4">
+        <input
+          type="number"
+          placeholder="Mobile Number"
+          className="input-field text-center text-lg tracking-widest"
+          value={mobile}
+          onChange={e => setMobile(e.target.value)}
+          required
+        />
+        {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+        <button disabled={loading} className="btn-primary bg-gradient-to-r from-purple-600 to-blue-600">
+          {loading ? 'Verifying...' : 'Continue'}
+        </button>
+      </form>
+    </motion.div>
+  );
+
+  // STEP 1: DASHBOARD
+  const renderDashboard = () => (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-lg w-full space-y-4 relative">
+      {/* Header */}
+      <button
+        onClick={() => setStep(0)}
+        className="absolute -top-12 left-0 text-gray-400 hover:text-white flex items-center gap-2">
+        <ArrowLeft size={20} /> Logout
+      </button>
+
+      <div className="glass-panel p-6 flex justify-between items-center">
+        <div>
+          <h2 className="text-xl font-bold">{driverData?.name}</h2>
+          <p className="text-gray-400 text-sm">{driverData?.vechileno || 'Vehicle Not Found'}</p>
+        </div>
+        <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-green-500 shadow-[0_0_10px_#22c55e]' : 'bg-red-500'}`} />
+      </div>
+
+      {/* --- DYNAMIC ACTION BUTTON --- */}
+      {driverData?.currentRide ? (
+        /* Button to return to Active Ride Screen */
+        <button
+          onClick={() => setStep(2)}
+          className="w-full py-6 rounded-3xl bg-purple-600/20 border border-purple-500 text-purple-300 hover:bg-purple-600/30 transition-all flex flex-col items-center justify-center gap-2 animate-pulse"
+        >
+          <Navigation size={40} />
+          <span className="text-xl font-bold">RIDE IN PROGRESS</span>
+          <span className="text-sm">Tap to return to navigation</span>
+        </button>
+      ) : (
+        /* Online/Offline Toggle */
+        <button
+          onClick={() => setIsOnline(!isOnline)}
+          className={`w-full py-8 rounded-3xl border transition-all flex flex-col items-center justify-center gap-2 ${isOnline
+            ? 'bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20'
+            : 'bg-red-500/10 border-red-500/50 text-red-400 hover:bg-red-500/20'
+            }`}
+        >
+          <Power size={48} />
+          <span className="text-2xl font-bold">{isOnline ? 'YOU ARE ONLINE' : 'GO ONLINE'}</span>
+          <span className="text-sm opacity-70">{isOnline ? 'Searching for rides...' : 'You are currently offline'}</span>
+        </button>
+      )}
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
+          <p className="text-gray-400 text-xs uppercase">Today's Earnings</p>
+          <p className="text-2xl font-bold text-white">₹{driverData?.earnings || 0}</p>
+        </div>
+        <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
+          <p className="text-gray-400 text-xs uppercase">Rides Completed</p>
+          <p className="text-2xl font-bold text-white">{driverData?.totalRides || 0}</p>
+        </div>
+      </div>
+    </motion.div>
+  );
+
+  // STEP 2: ACTIVE RIDE
+  const renderActiveRide = () => {
+    const ride = driverData?.currentRide;
+    const isUpi = ride?.paymentType === 'UPI'; // Check Payment Type
+
+    return (
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="max-w-md w-full glass-panel border-purple-500/50 overflow-hidden relative">
+
+        {/* Back Button -> Dashboard */}
+        <button
+          onClick={() => setStep(1)}
+          className="absolute top-4 left-4 p-2 bg-black/20 hover:bg-black/40 rounded-full text-white z-10 backdrop-blur-sm transition-all"
+        >
+          <ArrowLeft size={20} />
+        </button>
+
+        <div className="bg-purple-600 p-6 text-center pt-12">
+          <h2 className="text-white font-bold text-xl">Current Passenger</h2>
+          <p className="text-purple-200 text-sm">Ride #{ride?.bookingId}</p>
+        </div>
+
+        <div className="p-6 space-y-6">
+          {/* Route Info */}
+          <div className="space-y-4 relative">
+            <div className="absolute left-[19px] top-3 bottom-3 w-0.5 bg-gray-700 -z-10"></div>
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
+                <MapPin size={18} className="text-blue-400" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-500 uppercase">Pickup</p>
+                <p className="text-lg font-semibold text-white">{ride?.pickupLocation || ride?.source}</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
+                <Navigation size={18} className="text-purple-400" />
+              </div>
+              <div>
+                <p className="text-xs text-gray-500 uppercase">Drop</p>
+                <p className="text-lg font-semibold text-white">{ride?.dropLocation || ride?.destination}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Customer Info */}
+          <div className="bg-gray-800/50 p-4 rounded-xl border border-gray-700 text-sm">
+            <p className="text-gray-400">Customer: <span className="text-white font-bold">{ride?.customername}</span></p>
+            <p className="text-gray-400">Mobile: <span className="text-white font-bold">{ride?.customermobileno}</span></p>
+            <div className="flex justify-between items-center mt-2">
+              <p className="text-gray-400">Fare: <span className="text-green-400 font-bold text-lg">₹{ride?.fare}</span></p>
+              <span className={`px-2 py-1 rounded text-xs font-bold ${isUpi ? 'bg-blue-500/20 text-blue-300' : 'bg-green-500/20 text-green-300'}`}>
+                {ride?.paymentType || 'CASH'}
+              </span>
+            </div>
+          </div>
+
+          {/* QR Modal Overlay */}
+          {showQr && (
+            <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center relative">
+                <button onClick={() => setShowQr(false)} className="absolute top-2 right-2 text-gray-500 p-2 text-2xl">&times;</button>
+                <h3 className="text-black text-xl font-bold mb-2">Scan to Pay</h3>
+                <p className="text-gray-600 mb-4">Amount: <span className="font-bold">₹{ride?.fare}</span></p>
+
+                <div className="flex justify-center mb-4 min-h-[250px] items-center">
+                  {qrLoading ? (
+                    <div className="animate-spin w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+                  ) : (
+                    qrData?.qrCodeImage ? (
+                      <img
+                        src={`data:image/png;base64,${qrData.qrCodeImage}`}
+                        alt="UPI QR Code"
+                        className="w-64 h-64 object-contain"
+                      />
+                    ) : (
+                      <p className="text-red-500">Error loading QR</p>
+                    )
+                  )}
+                </div>
+                <p className="text-xs text-gray-400 mb-4">Ask customer to scan with any UPI App</p>
+                <button
+                  onClick={() => { setShowQr(false); handleCompleteRide(); }}
+                  className="w-full bg-green-600 text-white py-3 rounded-xl font-bold hover:bg-green-700"
+                >
+                  Payment Received
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="grid grid-cols-2 gap-3">
+            <button className="bg-blue-600 hover:bg-blue-500 py-3 rounded-xl font-bold">Navigate</button>
+
+            {isUpi ? (
+              <button
+                onClick={handleShowQr}
+                disabled={loading}
+                className="bg-purple-600 hover:bg-purple-500 py-3 rounded-xl font-bold disabled:opacity-50">
+                Collect Payment
+              </button>
+            ) : (
+              <button
+                onClick={handleCompleteRide}
+                disabled={loading}
+                className="bg-green-600 hover:bg-green-500 py-3 rounded-xl font-bold disabled:opacity-50">
+                {loading ? 'Ending...' : 'Complete Ride'}
+              </button>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    );
+  };
+
+  // STEP 3: REGISTRATION
+  const renderRegistration = () => (
+    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="max-w-lg w-full glass-panel p-8 relative h-[80vh] overflow-y-auto no-scrollbar">
+      <button onClick={() => setStep(0)} className="mb-4 text-gray-400 hover:text-white flex items-center gap-2"><ArrowLeft size={16} /> Back to Login</button>
+      <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
+        <User className="text-purple-400" /> New Driver Registration
+      </h2>
+
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <input name="name" placeholder="Full Name" className="col-span-2 input-field" onChange={handleChange} value={formData.name} />
+          <input name="age" placeholder="Age" type="number" className="input-field" onChange={handleChange} value={formData.age} />
+          <select name="gender" className="input-field" onChange={handleChange} value={formData.gender}>
+            <option value="Male" className="text-black">Male</option>
+            <option value="Female" className="text-black">Female</option>
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <input name="mobileNo" placeholder="Mobile" value={formData.mobileNo} className="input-field" onChange={handleChange} />
+          <input name="mail" placeholder="Email" type="email" className="input-field" onChange={handleChange} value={formData.mail} />
+        </div>
+
+        <input name="licenseNo" placeholder="License No" className="input-field" onChange={handleChange} value={formData.licenseNo} />
+        <input name="upiId" placeholder="UPI ID" className="input-field" onChange={handleChange} value={formData.upiId} />
+
+        <h3 className="text-lg font-bold pt-4 text-purple-300">Vehicle Details</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <input name="vehicleName" placeholder="Vehicle Name" className="input-field" onChange={handleChange} value={formData.vehicleName} />
+          <input name="model" placeholder="Model Year" className="input-field" onChange={handleChange} value={formData.model} />
+          <input name="vehicleNo" placeholder="Plate No" className="input-field" onChange={handleChange} value={formData.vehicleNo} />
+          <select name="type" className="input-field" onChange={handleChange} value={formData.type}>
+            <option value="Sedan" className="text-black">Sedan</option>
+            <option value="SUV" className="text-black">SUV</option>
+          </select>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <input name="capacity" placeholder="Seats" type="number" className="input-field" onChange={handleChange} value={formData.capacity} />
+          <input name="pricePerKm" placeholder="₹/km" type="number" className="input-field" onChange={handleChange} value={formData.pricePerKm} />
+          <input name="averageSpeed" placeholder="Speed" type="number" className="input-field" onChange={handleChange} value={formData.averageSpeed} />
+        </div>
+
+        {/* Location */}
+        <div className="bg-gray-800/50 p-4 rounded-xl border border-gray-700 mt-4">
+          <div className="flex justify-between items-center mb-3">
+            <span className="text-sm text-gray-400 flex items-center gap-2"><MapPin size={14} /> Base Location</span>
+            <button type="button" onClick={detectLocation} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+              <Crosshair size={12} /> Detect Me
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <input name="latitude" type="number" placeholder="Lat" className="input-field" value={formData.latitude} onChange={handleChange} />
+            <input name="longitude" type="number" placeholder="Lng" className="input-field" value={formData.longitude} onChange={handleChange} />
+          </div>
+        </div>
+
+        <button onClick={handleSubmit} className="btn-primary mt-4">Submit Registration</button>
+      </div>
+    </motion.div>
+  );
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4 relative z-20">
+      {step === 0 && renderLogin()}
+      {step === 1 && renderDashboard()}
+      {step === 2 && renderActiveRide()}
+      {step === 3 && renderRegistration()}
+      {step === 4 && (
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-green-400 mb-4">Registration Successful!</h2>
+          <button onClick={() => setStep(0)} className="btn-primary">Login Now</button>
+        </div>
+      )}
+
+      {/* --- CONFIRMATION MODAL --- */}
+      {showConfirmEnd && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-6">
+          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-gray-900 border border-gray-700 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
+            <div className="w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle className="text-yellow-500" size={32} />
+            </div>
+            <h3 className="text-xl font-bold text-white mb-2">End Trip?</h3>
+            <p className="text-gray-400 text-sm mb-6">Are you sure you have reached the destination and collected payment?</p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={() => setShowConfirmEnd(false)}
+                className="py-3 rounded-xl font-semibold bg-gray-800 text-gray-300 hover:bg-gray-700">
+                Cancel
+              </button>
+              <button
+                onClick={confirmEndRide}
+                className="py-3 rounded-xl font-bold bg-green-600 text-white hover:bg-green-500 shadow-lg shadow-green-500/20">
+                Yes, Complete
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* --- SUCCESS MODAL --- */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center z-50 p-6">
+          <motion.div
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-gray-900 border border-green-500/30 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(34,197,94,0.2)] relative overflow-hidden"
+          >
+            {/* Confetti / Shine effect background */}
+            <div className="absolute inset-0 bg-gradient-to-b from-green-500/10 to-transparent pointer-events-none"></div>
+
+            <div className="relative z-10">
+              <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/40 animate-bounce">
+                <CheckCircle className="text-white" size={40} />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-1">Ride Completed!</h2>
+              <p className="text-green-400 font-medium mb-6">Payment Verified</p>
+
+              <div className="bg-gray-800/50 p-4 rounded-2xl border border-gray-700 mb-6">
+                <p className="text-gray-400 text-xs uppercase mb-1">Earnings Added</p>
+                <p className="text-3xl font-bold text-white flex items-center justify-center gap-2">
+                  <Wallet size={24} className="text-gray-500" /> ₹{earnedAmount}
+                </p>
+              </div>
+
+              <button
+                onClick={closeSuccessModal}
+                className="w-full py-4 rounded-xl font-bold bg-white text-black hover:bg-gray-200 shadow-xl transition-all"
+              >
+                Back to Dashboard
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default DriverPortal;
