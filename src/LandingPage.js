@@ -33,7 +33,7 @@ const LandingPage = ({ onNavigate }) => {
             whileHover={{ scale: 1.02, backgroundColor: "rgba(30, 64, 175, 0.4)" }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onNavigate('customer')}
-            className="group flex flex-col items-center p-6 bg-gray-900/60 backdrop-blur-xl border border-gray-700 hover:border-blue-500 rounded-2xl transition-all"
+            className="group flex flex-col items-center p-6 bg-gray-900/20 backdrop-blur-md border border-gray-700/50 hover:border-blue-500 rounded-2xl transition-all shadow-none"
           >
             <div className="p-3 bg-blue-500/20 rounded-full text-blue-400 mb-3 group-hover:scale-110 transition-transform">
               <User size={28} />
@@ -47,7 +47,7 @@ const LandingPage = ({ onNavigate }) => {
             whileHover={{ scale: 1.02, backgroundColor: "rgba(147, 51, 234, 0.2)" }}
             whileTap={{ scale: 0.98 }}
             onClick={() => onNavigate('driver')}
-            className="group flex flex-col items-center p-6 bg-gray-900/60 backdrop-blur-xl border border-gray-700 hover:border-purple-500 rounded-2xl transition-all"
+            className="group flex flex-col items-center p-6 bg-gray-900/20 backdrop-blur-md border border-gray-700/50 hover:border-purple-500 rounded-2xl transition-all shadow-none"
           >
             <div className="p-3 bg-purple-500/20 rounded-full text-purple-400 mb-3 group-hover:scale-110 transition-transform">
               <Briefcase size={28} />
