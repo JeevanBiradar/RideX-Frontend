@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import LandingPage from './LandingPage';
 import RideBooking from './RideBooking';
-import DriverRegistration from './DriverRegistration'; // Import the new file
+import DriverRegistration from './DriverRegistration';
+import GridTraffic from './components/GridTraffic';
 
 function App() {
   const [view, setView] = useState('landing'); // 'landing' | 'customer' | 'driver'
@@ -27,7 +28,9 @@ function App() {
       {/* 1. Cyber 3D Grid & Sky */}
       <div className="cyber-container">
         <div className="cyber-sky-glow" />
-        <div className="cyber-grid-plane" />
+        <div className="cyber-grid-plane">
+          <GridTraffic />
+        </div>
       </div>
 
       {/* 2. Glow Spotlight */}

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle } from 'lucide-react';
 import ReceiptRow from './ReceiptRow';
 
-const SuccessStep = ({ bookingDetails, tripDistance, setStep, setBookingDetails, setActiveBooking,activeBooking}) => {
+const SuccessStep = ({ bookingDetails, tripDistance, setStep, setBookingDetails, setActiveBooking, activeBooking }) => {
     return (
         <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="max-w-lg mx-auto w-full bg-gray-900/90 backdrop-blur-xl border border-gray-700 rounded-3xl overflow-hidden shadow-2xl relative z-20">
             <div className="bg-green-500/10 p-8 text-center border-b border-gray-800">
@@ -28,7 +28,7 @@ const SuccessStep = ({ bookingDetails, tripDistance, setStep, setBookingDetails,
 
                 <div className="space-y-4">
                     <ReceiptRow label="Driver" value={bookingDetails.driverName} />
-                    <ReceiptRow label="Vehicle" value={activeBooking.vehicleNo} />s
+                    <ReceiptRow label="Vehicle" value={bookingDetails.vehicleModel} />
                     <ReceiptRow label="Distance" value={`${bookingDetails.totalDistance || bookingDetails.distanceTravelled || Math.round(tripDistance)} km`} />
 
                     <div className="border-t border-gray-700 my-4 pt-4 flex justify-between items-center">

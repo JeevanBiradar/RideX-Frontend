@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, User, MapPin, Crosshair, Navigation } from 'lucide-react';
+import { LiaCarSideSolid } from "react-icons/lia";
 
 const SearchStep = ({ setStep, mobile, formData, setFormData, handleSearch, loading, errorMsg, detectSourceLocation }) => {
     return (
@@ -32,6 +33,24 @@ const SearchStep = ({ setStep, mobile, formData, setFormData, handleSearch, load
                 </div>
                 {errorMsg && <p className="text-red-400 text-sm text-center bg-red-500/10 p-2 rounded">{errorMsg}</p>}
                 <button disabled={loading} className="btn-primary">{loading ? 'Searching...' : 'Find Rides'}</button>
+
+                {/* Car Animation Container */}
+                <div className="relative w-full h-12 overflow-hidden mt-4">
+                    {/* Moving Wrapper */}
+                    <div className="animate-drive-across top-1 flex items-center">
+                        {/* Trail */}
+                        <div className="car-trail"></div>
+
+                        {/* Dust Particles */}
+                        <div className="absolute">
+                            <div className="dust-particle dust-1"></div>
+                            <div className="dust-particle dust-2"></div>
+                            <div className="dust-particle dust-3"></div>
+                        </div>
+                        {/* Car Icon */}
+                        <LiaCarSideSolid className="text-blue-400 relative z-10" size={28} />
+                    </div>
+                </div>
             </form>
         </motion.div>
     );

@@ -4,6 +4,7 @@ import {
   User, Car, Power, MapPin, Crosshair, ArrowLeft, Navigation, AlertTriangle, CheckCircle, Wallet
 } from 'lucide-react';
 import { registerDriver, checkDriverStatus, completeRide } from './services/api';
+import { LiaCarSideSolid } from "react-icons/lia";
 
 const DriverPortal = ({ onBack }) => {
   // STEPS: 0=Login, 1=Dashboard, 2=ActiveRide, 3=Registration, 4=Success
@@ -197,6 +198,24 @@ const DriverPortal = ({ onBack }) => {
         <button disabled={loading} className="btn-primary bg-gradient-to-r from-purple-600 to-blue-600">
           {loading ? 'Verifying...' : 'Continue'}
         </button>
+
+        {/* Car Animation Container */}
+        <div className="relative w-full h-12 overflow-hidden mt-4">
+          {/* Moving Wrapper */}
+          <div className="animate-drive-across top-1 flex items-center">
+            {/* Trail */}
+            <div className="car-trail"></div>
+
+            {/* Dust Particles */}
+            <div className="absolute">
+              <div className="dust-particle dust-1"></div>
+              <div className="dust-particle dust-2"></div>
+              <div className="dust-particle dust-3"></div>
+            </div>
+            {/* Car Icon */}
+            <LiaCarSideSolid className="text-purple-400 relative z-10" size={28} />
+          </div>
+        </div>
       </form>
     </motion.div>
   );

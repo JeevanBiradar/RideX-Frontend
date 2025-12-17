@@ -131,7 +131,7 @@ input[type=number] {
   }
 
   100% {
-    background-position: 0 80px;
+    background-position: 0 100px;
   }
 
   /* Matches bg-size */
@@ -223,4 +223,79 @@ input[type=number] {
   /* IE and Edge */
   scrollbar-width: none;
   /* Firefox */
+}
+
+/* Car Animation - Full Width Traversal */
+@keyframes drive-across {
+  0% {
+    left: -50px;
+  }
+
+  100% {
+    left: 100%;
+  }
+}
+
+.animate-drive-across {
+  position: absolute;
+  animation: drive-across 4s linear infinite;
+}
+
+/* Dust Effect */
+@keyframes dust-puff {
+  0% {
+    opacity: 0.8;
+    transform: scale(1) translate(0, 0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.5) translate(-20px, -10px);
+  }
+}
+
+.dust-particle {
+  @apply absolute rounded-full bg-gray-400/50;
+  animation: dust-puff 0.8s ease-out infinite;
+}
+
+/* Moved dust to the end of the 80px trail (Gap Reduced) */
+.dust-1 {
+  animation-delay: 0.1s;
+  width: 6px;
+  height: 6px;
+  top: 18px;
+  left: -75px;
+}
+
+.dust-2 {
+  animation-delay: 0.3s;
+  width: 4px;
+  height: 4px;
+  top: 12px;
+  left: -85px;
+}
+
+.dust-3 {
+  animation-delay: 0.5s;
+  width: 5px;
+  height: 5px;
+  top: 22px;
+  left: -70px;
+}
+
+/* Speed Trail */
+.car-trail {
+  position: absolute;
+  right: 20px;
+  /* Attach to back of car */
+  top: 60%;
+  height: 3px;
+  width: 80px;
+  background: linear-gradient(to left, rgba(96, 165, 250, 0.8), transparent);
+  transform: translateY(-50%);
+  border-radius: 4px;
+  filter: blur(2px);
+  z-index: 0;
+  opacity: 0.7;
 }
