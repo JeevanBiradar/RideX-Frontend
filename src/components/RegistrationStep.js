@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Crosshair } from 'lucide-react';
 
-const RegistrationStep = ({ mobile, regData, setRegData, handleRegister, detectLocation, loading }) => {
+const RegistrationStep = ({ mobile, regData, setRegData, handleRegister, detectLocation, loading, onBack }) => {
     return (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-md mx-auto w-full bg-gray-900/80 backdrop-blur-xl border border-purple-500/30 rounded-3xl p-8 shadow-2xl relative z-20">
             <h2 className="text-2xl font-bold text-center mb-6">New Customer</h2>
@@ -29,14 +29,17 @@ const RegistrationStep = ({ mobile, regData, setRegData, handleRegister, detectL
                             <Crosshair size={12} /> Auto-Detect
                         </button>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                        <input type="number" placeholder="Lat" required className="input-field py-2 text-sm" value={regData.latitude} onChange={e => setRegData({ ...regData, latitude: e.target.value })} />
-                        <input type="number" placeholder="Lng" required className="input-field py-2 text-sm" value={regData.longitude} onChange={e => setRegData({ ...regData, longitude: e.target.value })} />
+                    <div className="mt-2">
+                        <input type="text" placeholder="City or Area Name (e.g. Indiranagar)" required className="input-field w-full" value={regData.locationName} onChange={e => setRegData({ ...regData, locationName: e.target.value })} />
                     </div>
                 </div>
 
                 <button disabled={loading} className="btn-primary mt-2">
                     {loading ? 'Creating Profile...' : 'Create Account'}
+                </button>
+
+                <button type="button" onClick={onBack} className="w-full py-3 mt-2 rounded-xl text-gray-400 hover:text-white hover:bg-gray-800 transition-colors text-sm font-medium">
+                    Back to Login
                 </button>
             </form>
         </motion.div>

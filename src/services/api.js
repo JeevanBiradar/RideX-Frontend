@@ -35,9 +35,17 @@ export const checkDriverStatus = async (mobile) => {
 };
 
 // toggle availability
-export const toggleDriverAvailability = async (driverId) => {
-  return axios.patch(`${API_URL}/driver/${driverId}/toggle`);
+export const toggleDriverAvailability = async (mobile, isOnline) => {
+  return axios.post(`${API_URL}/updateDriverStatus`, null, {
+    params: { mobno: mobile, isOnline }
+  });
 }
+
+export const respondToBooking = async (bookingId, accepted) => {
+  return axios.post(`${API_URL}/bookings/respond`, null, {
+    params: { bookingId, accepted }
+  });
+};
 
 export const completeRide = async (bookingId) => {
   // UPDATED: Matches your new @PostMapping("/bookings/completebooking")

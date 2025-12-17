@@ -28,7 +28,7 @@ const DriverPortal = ({ onBack }) => {
     name: '', age: '', gender: 'Male', mobileNo: '', mail: '', licenseNo: '', upiId: '',
     vehicleName: '', vehicleNo: '', type: 'Sedan', model: '',
     capacity: '', pricePerKm: '', averageSpeed: '',
-    latitude: '', longitude: ''
+    latitude: '', longitude: '', locationName: ''
   });
 
   // QR State
@@ -107,7 +107,7 @@ const DriverPortal = ({ onBack }) => {
       setIsOnline(data.online);
 
       if (data.currentRide) {
-        setStep(2); // Go to Active Ride Screen
+        setStep(1); // Stay on Dashboard (Unified View)
       } else {
         setStep(1); // Go to Dashboard
       }
@@ -130,17 +130,51 @@ const DriverPortal = ({ onBack }) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  // --- Helper for Respond (Accept/Reject)
+  const handleRespond = async (bookingId, accepted) => {
+    setLoading(true);
+    try {
+      const { respondToBooking } = require('./services/api');
+      await respondToBooking(bookingId, accepted);
+
+      // Refresh Status immediately
+      const response = await checkDriverStatus(mobile);
+      setDriverData(response.data.data);
+
+    } catch (err) {
+      alert("Failed to respond. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const detectLocation = () => {
     if (navigator.geolocation) {
+      setFormData(prev => ({ ...prev, locationName: 'Locating...' }));
       navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setFormData(prev => ({
-            ...prev,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude
-          }));
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+            const data = await res.json();
+            const address = data.address;
+            const placeName = address.city || address.town || address.village || address.suburb || "Unknown";
+
+            setFormData(prev => ({
+              ...prev,
+              latitude: lat,
+              longitude: lng,
+              locationName: placeName
+            }));
+          } catch (e) {
+            setFormData(prev => ({ ...prev, latitude: lat, longitude: lng, locationName: "Coordinates Found" }));
+          }
         },
-        () => alert("Location access denied. Please enter manually.")
+        () => {
+          alert("Location access denied. Please enter manually.");
+          setFormData(prev => ({ ...prev, locationName: '' }));
+        }
       );
     }
   };
@@ -159,7 +193,8 @@ const DriverPortal = ({ onBack }) => {
         pricePerKm: parseFloat(formData.pricePerKm),
         averageSpeed: parseInt(formData.averageSpeed),
         latitude: parseFloat(formData.latitude),
-        longitude: parseFloat(formData.longitude)
+        longitude: parseFloat(formData.longitude),
+        locationName: formData.locationName
       };
 
       await registerDriver(payload);
@@ -201,177 +236,155 @@ const DriverPortal = ({ onBack }) => {
     </motion.div>
   );
 
-  // STEP 1: DASHBOARD
-  const renderDashboard = () => (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-lg w-full space-y-4 relative">
-      {/* Header */}
-      <button
-        onClick={() => setStep(0)}
-        className="absolute -top-12 left-0 text-gray-400 hover:text-white flex items-center gap-2">
-        <ArrowLeft size={20} /> Logout
-      </button>
-
-      <div className="glass-panel p-6 flex justify-between items-center">
-        <div>
-          <h2 className="text-xl font-bold">{driverData?.name}</h2>
-          <p className="text-gray-400 text-sm">{driverData?.vechileno || 'Vehicle Not Found'}</p>
-        </div>
-        <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-green-500 shadow-[0_0_10px_#22c55e]' : 'bg-red-500'}`} />
-      </div>
-
-      {/* --- DYNAMIC ACTION BUTTON --- */}
-      {driverData?.currentRide ? (
-        /* Button to return to Active Ride Screen */
-        <button
-          onClick={() => setStep(2)}
-          className="w-full py-6 rounded-3xl bg-purple-600/20 border border-purple-500 text-purple-300 hover:bg-purple-600/30 transition-all flex flex-col items-center justify-center gap-2 animate-pulse"
-        >
-          <Navigation size={40} />
-          <span className="text-xl font-bold">RIDE IN PROGRESS</span>
-          <span className="text-sm">Tap to return to navigation</span>
-        </button>
-      ) : (
-        /* Online/Offline Toggle */
-        <button
-          onClick={() => setIsOnline(!isOnline)}
-          className={`w-full py-8 rounded-3xl border transition-all flex flex-col items-center justify-center gap-2 ${isOnline
-            ? 'bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20'
-            : 'bg-red-500/10 border-red-500/50 text-red-400 hover:bg-red-500/20'
-            }`}
-        >
-          <Power size={48} />
-          <span className="text-2xl font-bold">{isOnline ? 'YOU ARE ONLINE' : 'GO ONLINE'}</span>
-          <span className="text-sm opacity-70">{isOnline ? 'Searching for rides...' : 'You are currently offline'}</span>
-        </button>
-      )}
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
-          <p className="text-gray-400 text-xs uppercase">Today's Earnings</p>
-          <p className="text-2xl font-bold text-white">₹{driverData?.earnings || 0}</p>
-        </div>
-        <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
-          <p className="text-gray-400 text-xs uppercase">Rides Completed</p>
-          <p className="text-2xl font-bold text-white">{driverData?.totalRides || 0}</p>
-        </div>
-      </div>
-    </motion.div>
-  );
-
-  // STEP 2: ACTIVE RIDE
-  const renderActiveRide = () => {
+  // STEP 1: DASHBOARD (Unified View)
+  const renderDashboard = () => {
     const ride = driverData?.currentRide;
-    const isUpi = ride?.paymentType === 'UPI'; // Check Payment Type
+    const isUpi = ride?.paymentType === 'UPI';
 
     return (
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="max-w-md w-full glass-panel border-purple-500/50 overflow-hidden relative">
-
-        {/* Back Button -> Dashboard */}
+      <div className="max-w-lg w-full space-y-4 relative">
+        {/* Header */}
         <button
-          onClick={() => setStep(1)}
-          className="absolute top-4 left-4 p-2 bg-black/20 hover:bg-black/40 rounded-full text-white z-10 backdrop-blur-sm transition-all"
-        >
-          <ArrowLeft size={20} />
+          onClick={() => setStep(0)}
+          className="absolute -top-12 left-0 text-gray-400 hover:text-white flex items-center gap-2">
+          <ArrowLeft size={20} /> Logout
         </button>
 
-        <div className="bg-purple-600 p-6 text-center pt-12">
-          <h2 className="text-white font-bold text-xl">Current Passenger</h2>
-          <p className="text-purple-200 text-sm">Ride #{ride?.bookingId}</p>
+        <div className="glass-panel p-6 flex justify-between items-center">
+          <div>
+            <h2 className="text-xl font-bold">{driverData?.name}</h2>
+            <p className="text-gray-400 text-sm">{driverData?.vechileno || 'Vehicle Not Found'}</p>
+          </div>
+          <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-green-500 shadow-[0_0_10px_#22c55e]' : 'bg-red-500'}`} />
         </div>
 
-        <div className="p-6 space-y-6">
-          {/* Route Info */}
-          <div className="space-y-4 relative">
-            <div className="absolute left-[19px] top-3 bottom-3 w-0.5 bg-gray-700 -z-10"></div>
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
-                <MapPin size={18} className="text-blue-400" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase">Pickup</p>
-                <p className="text-lg font-semibold text-white">{ride?.pickupLocation || ride?.source}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
-                <Navigation size={18} className="text-purple-400" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase">Drop</p>
-                <p className="text-lg font-semibold text-white">{ride?.dropLocation || ride?.destination}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Customer Info */}
-          <div className="bg-gray-800/50 p-4 rounded-xl border border-gray-700 text-sm">
-            <p className="text-gray-400">Customer: <span className="text-white font-bold">{ride?.customername}</span></p>
-            <p className="text-gray-400">Mobile: <span className="text-white font-bold">{ride?.customermobileno}</span></p>
-            <div className="flex justify-between items-center mt-2">
-              <p className="text-gray-400">Fare: <span className="text-green-400 font-bold text-lg">₹{ride?.fare}</span></p>
-              <span className={`px-2 py-1 rounded text-xs font-bold ${isUpi ? 'bg-blue-500/20 text-blue-300' : 'bg-green-500/20 text-green-300'}`}>
-                {ride?.paymentType || 'CASH'}
-              </span>
-            </div>
-          </div>
-
-          {/* QR Modal Overlay */}
-          {showQr && (
-            <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center relative">
-                <button onClick={() => setShowQr(false)} className="absolute top-2 right-2 text-gray-500 p-2 text-2xl">&times;</button>
-                <h3 className="text-black text-xl font-bold mb-2">Scan to Pay</h3>
-                <p className="text-gray-600 mb-4">Amount: <span className="font-bold">₹{ride?.fare}</span></p>
-
-                <div className="flex justify-center mb-4 min-h-[250px] items-center">
-                  {qrLoading ? (
-                    <div className="animate-spin w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full"></div>
-                  ) : (
-                    qrData?.qrCodeImage ? (
-                      <img
-                        src={`data:image/png;base64,${qrData.qrCodeImage}`}
-                        alt="UPI QR Code"
-                        className="w-64 h-64 object-contain"
-                      />
-                    ) : (
-                      <p className="text-red-500">Error loading QR</p>
-                    )
-                  )}
+        {/* --- DYNAMIC MIDDLE SECTION --- */}
+        {ride ? (
+          ride.status === 'PENDING_APPROVAL' ? (
+            /* CASE A: NEW REQUEST */
+            <div className="w-full bg-blue-600/20 border border-blue-500 rounded-3xl p-6 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-1 bg-blue-500"></div>
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <h3 className="text-xl font-bold text-white">New Ride Request</h3>
+                  <p className="text-blue-300 text-sm">Action Required</p>
                 </div>
-                <p className="text-xs text-gray-400 mb-4">Ask customer to scan with any UPI App</p>
+                <div className="bg-blue-500 text-white text-xs font-bold px-2 py-1 rounded">PENDING</div>
+              </div>
+
+              <div className="space-y-2 mb-6 text-sm">
+                <p className="text-gray-300"><span className="text-gray-500">Pickup:</span> {ride.source}</p>
+                <p className="text-gray-300"><span className="text-gray-500">Drop:</span> {ride.destination}</p>
+                <p className="text-gray-300"><span className="text-gray-500">Fare:</span> ₹{ride.fare}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <button
-                  onClick={() => { setShowQr(false); handleCompleteRide(); }}
-                  className="w-full bg-green-600 text-white py-3 rounded-xl font-bold hover:bg-green-700"
-                >
-                  Payment Received
+                  onClick={() => handleRespond(ride.bookingId, false)}
+                  className="py-3 rounded-xl font-bold bg-red-500/20 text-red-400 border border-red-500/50 hover:bg-red-500/30">
+                  Reject
+                </button>
+                <button
+                  onClick={() => handleRespond(ride.bookingId, true)}
+                  className="py-3 rounded-xl font-bold bg-green-500 text-white hover:bg-green-600 shadow-lg shadow-green-500/20">
+                  Accept
                 </button>
               </div>
             </div>
-          )}
+          ) : (
+            /* CASE B: ACTIVE RIDE (Embedded) */
+            <div className="glass-panel border-purple-500/50 p-0 overflow-hidden">
+              <div className="bg-purple-600 p-4 text-center">
+                <h2 className="text-white font-bold text-lg">Current Passenger</h2>
+              </div>
 
-          {/* Actions */}
-          <div className="grid grid-cols-2 gap-3">
-            <button className="bg-blue-600 hover:bg-blue-500 py-3 rounded-xl font-bold">Navigate</button>
+              <div className="p-4 space-y-4">
+                {/* Route */}
+                <div className="space-y-3 relative text-sm">
+                  <div className="absolute left-[15px] top-2 bottom-2 w-0.5 bg-gray-700 -z-10"></div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
+                      <MapPin size={14} className="text-blue-400" />
+                    </div>
+                    <p className="text-white truncate">{ride?.pickupLocation || ride?.source}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
+                      <Navigation size={14} className="text-purple-400" />
+                    </div>
+                    <p className="text-white truncate">{ride?.dropLocation || ride?.destination}</p>
+                  </div>
+                </div>
 
-            {isUpi ? (
-              <button
-                onClick={handleShowQr}
-                disabled={loading}
-                className="bg-purple-600 hover:bg-purple-500 py-3 rounded-xl font-bold disabled:opacity-50">
-                Collect Payment
-              </button>
-            ) : (
-              <button
-                onClick={handleCompleteRide}
-                disabled={loading}
-                className="bg-green-600 hover:bg-green-500 py-3 rounded-xl font-bold disabled:opacity-50">
-                {loading ? 'Ending...' : 'Complete Ride'}
-              </button>
-            )}
+                {/* Customer */}
+                <div className="bg-gray-800/50 p-3 rounded-xl border border-gray-700 text-xs">
+                  <div className="flex justify-between items-center mb-1">
+                    <p className="text-gray-400">Customer</p>
+                    <p className="text-white font-bold text-sm">{ride?.customername}</p>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <p className="text-gray-400">Mobile</p>
+                    <p className="text-white font-mono">{ride?.customermobileno}</p>
+                  </div>
+                </div>
+
+                {/* Payment Info */}
+                <div className="flex justify-between items-center bg-gray-900/50 p-3 rounded-lg">
+                  <span className="text-gray-400 text-xs">Fare to Collect</span>
+                  <span className="text-green-400 font-bold text-lg">₹{ride?.fare}</span>
+                </div>
+
+                {/* Actions */}
+                <div className="grid grid-cols-2 gap-2">
+                  {isUpi ? (
+                    <button onClick={handleShowQr} disabled={loading} className="bg-purple-600 hover:bg-purple-500 py-3 rounded-xl font-bold text-sm">Show QR / Collect</button>
+                  ) : (
+                    <button onClick={handleCompleteRide} disabled={loading} className="bg-green-600 hover:bg-green-500 py-3 rounded-xl font-bold text-sm">{loading ? '...' : 'Complete Ride'}</button>
+                  )}
+                  <button className="bg-gray-700 hover:bg-gray-600 py-3 rounded-xl font-bold text-sm text-gray-300">Navigate</button>
+                </div>
+              </div>
+            </div>
+          )
+        ) : (
+          /* CASE C: IDLE (Online/Offline) */
+          <button
+            onClick={async () => {
+              setLoading(true);
+              try {
+                const { toggleDriverAvailability } = require('./services/api');
+                await toggleDriverAvailability(mobile, !isOnline);
+                setIsOnline(!isOnline);
+              } catch (e) {
+                alert("Failed to update status");
+              } finally {
+                setLoading(false);
+              }
+            }}
+            disabled={loading}
+            className={`w-full py-8 rounded-3xl border transition-all flex flex-col items-center justify-center gap-2 ${isOnline
+              ? 'bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20'
+              : 'bg-red-500/10 border-red-500/50 text-red-400 hover:bg-red-500/20'
+              }`}
+          >
+            <Power size={48} />
+            <span className="text-2xl font-bold">{isOnline ? 'YOU ARE ONLINE' : 'GO ONLINE'}</span>
+            <span className="text-sm opacity-70">{isOnline ? 'Searching for rides...' : 'You are currently offline'}</span>
+          </button>
+        )}
+
+        {/* Stats Grid */}
+        <div className="grid grid-cols-2 gap-4">
+          <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
+            <p className="text-gray-400 text-xs uppercase">Today's Earnings</p>
+            <p className="text-2xl font-bold text-white">₹{driverData?.earnings || 0}</p>
+          </div>
+          <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
+            <p className="text-gray-400 text-xs uppercase">Rides Completed</p>
+            <p className="text-2xl font-bold text-white">{driverData?.totalRides || 0}</p>
           </div>
         </div>
-      </motion.div>
+      </div>
     );
   };
 
@@ -426,9 +439,8 @@ const DriverPortal = ({ onBack }) => {
               <Crosshair size={12} /> Detect Me
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <input name="latitude" type="number" placeholder="Lat" className="input-field" value={formData.latitude} onChange={handleChange} />
-            <input name="longitude" type="number" placeholder="Lng" className="input-field" value={formData.longitude} onChange={handleChange} />
+          <div className="mt-2">
+            <input name="locationName" placeholder="City or Base Location (e.g. Indiranagar)" className="input-field w-full" value={formData.locationName} onChange={handleChange} />
           </div>
         </div>
 
@@ -441,7 +453,6 @@ const DriverPortal = ({ onBack }) => {
     <div className="min-h-screen flex items-center justify-center p-4 relative z-20">
       {step === 0 && renderLogin()}
       {step === 1 && renderDashboard()}
-      {step === 2 && renderActiveRide()}
       {step === 3 && renderRegistration()}
       {step === 4 && (
         <div className="text-center">
@@ -510,6 +521,30 @@ const DriverPortal = ({ onBack }) => {
           </motion.div>
         </div>
       )}
+      {/* --- QR MODAL --- */}
+      {showQr && (
+        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center relative">
+            <button onClick={() => setShowQr(false)} className="absolute top-2 right-2 text-gray-500 p-2 text-2xl">&times;</button>
+            <h3 className="text-black text-xl font-bold mb-2">Scan to Pay</h3>
+            {driverData?.currentRide?.fare && (
+              <p className="text-gray-600 mb-4">Amount: <span className="font-bold">₹{driverData.currentRide.fare}</span></p>
+            )}
+
+            <div className="flex justify-center mb-4 min-h-[250px] items-center">
+              {qrLoading ? (
+                <div className="animate-spin w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+              ) : (
+                qrData?.qrCodeImage ? (
+                  <img src={`data:image/png;base64,${qrData.qrCodeImage}`} alt="UPI QR" className="w-64 h-64 object-contain" />
+                ) : <p className="text-red-500">Error Loading QR</p>
+              )}
+            </div>
+            <button onClick={() => { setShowQr(false); handleCompleteRide(); }} className="w-full bg-green-600 text-white py-3 rounded-xl font-bold">Payment Received</button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

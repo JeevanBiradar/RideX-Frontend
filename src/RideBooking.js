@@ -22,12 +22,13 @@ const RideBooking = ({ onBack }) => {
 
   // Data States
   const [mobile, setMobile] = useState('');
+  const [customerName, setCustomerName] = useState('');
   const [formData, setFormData] = useState({ source: '', destination: '' });
 
   // Registration Data
   const [regData, setRegData] = useState({
     name: '', age: '', gender: 'Male', email: '',
-    latitude: '', longitude: ''
+    latitude: '', longitude: '', locationName: ''
   });
 
   const [paymentMethod, setPaymentMethod] = useState('UPI');
@@ -43,13 +44,29 @@ const RideBooking = ({ onBack }) => {
   // --- HELPER: Auto-Detect Location ---
   const detectLocation = () => {
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((pos) => {
-        setRegData(prev => ({
-          ...prev,
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude
-        }));
-      }, () => alert("Permission denied. Enter manually."));
+      setRegData(prev => ({ ...prev, locationName: "Locating..." }));
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        try {
+          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+          const data = await response.json();
+          const address = data.address;
+          const detectedName = address.city || address.town || address.village || address.suburb || "Unknown Location";
+          setRegData(prev => ({
+            ...prev,
+            latitude: lat,
+            longitude: lng,
+            locationName: detectedName
+          }));
+        } catch (e) {
+          alert("Could not detect address. Coordinates saved.");
+          setRegData(prev => ({ ...prev, latitude: lat, longitude: lng, locationName: "" }));
+        }
+      }, () => {
+        alert("Permission denied. Enter manually.");
+        setRegData(prev => ({ ...prev, locationName: "" }));
+      });
     }
   };
 
@@ -112,11 +129,16 @@ const RideBooking = ({ onBack }) => {
     try {
       const response = await checkCustomerStatus(mobile);
       const data = response.data.data;
+      if (data.name) setCustomerName(data.name);
 
       if (data.activeBooking !== null) {
         setActiveBooking(data.activeBooking);
         setStep(STEPS.TRACKING);
       } else {
+        // Pre-fill Source with DB Location
+        if (data.currentLocation) {
+          setFormData(prev => ({ ...prev, source: data.currentLocation }));
+        }
         setStep(STEPS.SEARCH);
       }
 
@@ -185,9 +207,11 @@ const RideBooking = ({ onBack }) => {
         age: parseInt(regData.age),
         gender: regData.gender,
         mobileNo: parseInt(mobile),
+        mobileNo: parseInt(mobile),
         email: regData.email,
         latitude: parseFloat(regData.latitude || 0),
-        longitude: parseFloat(regData.longitude || 0)
+        longitude: parseFloat(regData.longitude || 0),
+        locationName: regData.locationName
       });
 
       setStep(STEPS.SEARCH);
@@ -239,6 +263,7 @@ const RideBooking = ({ onBack }) => {
         <SearchStep
           setStep={setStep}
           mobile={mobile}
+          customerName={customerName}
           formData={formData}
           setFormData={setFormData}
           handleSearch={handleSearch}
@@ -283,6 +308,7 @@ const RideBooking = ({ onBack }) => {
           handleRegister={handleRegister}
           detectLocation={detectLocation}
           loading={loading}
+          onBack={() => setStep(STEPS.LOGIN)}
         />
       )}
     </div>
