@@ -3,7 +3,7 @@ import axios from 'axios';
 const API_URL = 'http://localhost:8080';
 
 export const checkCustomerStatus = async (mobile) => {
-  // Matches the Controller logic we discussed
+  // Matches the Controller logic
   return axios.get(`${API_URL}/bookings/customer/status`, {
     params: { mobileNo: mobile }
   });
@@ -57,5 +57,17 @@ export const completeRide = async (bookingId) => {
 export const generateUpiQr = async (bookingId) => {
   return axios.get(`${API_URL}/bookings/payment/upi`, {
     params: { bookingId }
+  });
+};
+
+export const cancelBooking = async (bookingId) => {
+  return axios.post(`${API_URL}/bookings/cancel`, null, {
+    params: { bookingId }
+  });
+};
+
+export const verifyOtp = async (bookingId, otp) => {
+  return axios.post(`${API_URL}/bookings/verify-otp`, null, {
+    params: { bookingId, otp }
   });
 };

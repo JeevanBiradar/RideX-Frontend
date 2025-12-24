@@ -20,6 +20,7 @@ const RegistrationStep = ({ mobile, regData, setRegData, handleRegister, detectL
                 </div>
 
                 <input type="email" placeholder="Email" required className="input-field" value={regData.email} onChange={e => setRegData({ ...regData, email: e.target.value })} />
+                <input type="password" placeholder="Password" required className="input-field" value={regData.password} onChange={e => setRegData({ ...regData, password: e.target.value })} />
 
                 {/* Location Inputs */}
                 <div className="bg-gray-800/50 p-3 rounded-xl border border-gray-700">

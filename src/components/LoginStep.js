@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Smartphone, Car } from 'lucide-react';
 // ...
-const LoginStep = ({ onBack, mobile, setMobile, handleCheckStatus, loading, errorMsg }) => {
+const LoginStep = ({ onBack, mobile, setMobile, password, setPassword, handleCheckStatus, loading, errorMsg }) => {
     return (
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="max-w-md mx-auto w-full glass-panel p-8">
             <button onClick={onBack} className="mb-6 text-gray-400 hover:text-white flex items-center gap-2 transition-colors"><ArrowLeft size={16} /> Back</button>
@@ -32,6 +32,17 @@ const LoginStep = ({ onBack, mobile, setMobile, handleCheckStatus, loading, erro
                         className="input-field pl-12 text-lg tracking-widest"
                         value={mobile}
                         onChange={e => setMobile(e.target.value)}
+                    />
+                </div>
+                <div className="relative group">
+                    <Smartphone className="absolute left-4 top-3.5 text-gray-500 z-30" size={20} />
+                    <input
+                        type="password"
+                        placeholder="Password"
+                        required
+                        className="input-field pl-12 text-lg tracking-widest"
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
                     />
                 </div>
                 {errorMsg && <p className="text-red-400 text-sm text-center bg-red-500/10 p-2 rounded">{errorMsg}</p>}

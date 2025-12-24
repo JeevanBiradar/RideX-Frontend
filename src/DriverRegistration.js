@@ -13,6 +13,7 @@ const DriverPortal = ({ onBack }) => {
 
   // Login State
   const [mobile, setMobile] = useState('');
+  const [password, setPassword] = useState('');
 
   // Dashboard State
   const [driverData, setDriverData] = useState(null);
@@ -36,6 +37,10 @@ const DriverPortal = ({ onBack }) => {
   const [qrData, setQrData] = useState(null);
   const [qrLoading, setQrLoading] = useState(false);
 
+  // OTP State
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [inputOtp, setInputOtp] = useState('');
+
   // Helper for QR
   const handleShowQr = async () => {
     if (!driverData?.currentRide) return;
@@ -52,6 +57,28 @@ const DriverPortal = ({ onBack }) => {
       setShowQr(false);
     } finally {
       setQrLoading(false);
+    }
+  };
+
+  // HANDLE OTP VERIFICATION
+  const handleVerifyOtp = async () => {
+    if (!inputOtp || inputOtp.length !== 4) {
+      alert("Please enter a valid 4-digit OTP");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { verifyOtp } = require('./services/api');
+      await verifyOtp(driverData.currentRide.bookingId, inputOtp);
+      setShowOtpModal(false);
+      setInputOtp('');
+      // Refresh Status
+      const response = await checkDriverStatus(mobile);
+      setDriverData(response.data.data);
+    } catch (err) {
+      alert("Invalid OTP! Ask customer for the code.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -228,6 +255,14 @@ const DriverPortal = ({ onBack }) => {
           onChange={e => setMobile(e.target.value)}
           required
         />
+        <input
+          type="password"
+          placeholder="Password"
+          className="input-field text-center text-lg tracking-widest"
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          required
+        />
         {error && <p className="text-red-400 text-sm text-center">{error}</p>}
         <button disabled={loading} className="btn-primary bg-gradient-to-r from-purple-600 to-blue-600">
           {loading ? 'Verifying...' : 'Continue'}
@@ -336,12 +371,24 @@ const DriverPortal = ({ onBack }) => {
 
                 {/* Actions */}
                 <div className="grid grid-cols-2 gap-2">
-                  {isUpi ? (
-                    <button onClick={handleShowQr} disabled={loading} className="bg-purple-600 hover:bg-purple-500 py-3 rounded-xl font-bold text-sm">Show QR / Collect</button>
+                  {ride.status === 'CONFIRMED' ? (
+                    <button
+                      onClick={() => setShowOtpModal(true)}
+                      disabled={loading}
+                      className="col-span-2 bg-blue-600 hover:bg-blue-500 py-4 rounded-xl font-bold text-lg animate-pulse"
+                    >
+                      Start Ride (Enter OTP)
+                    </button>
                   ) : (
-                    <button onClick={handleCompleteRide} disabled={loading} className="bg-green-600 hover:bg-green-500 py-3 rounded-xl font-bold text-sm">{loading ? '...' : 'Complete Ride'}</button>
+                    <>
+                      {isUpi ? (
+                        <button onClick={handleShowQr} disabled={loading} className="bg-purple-600 hover:bg-purple-500 py-3 rounded-xl font-bold text-sm">Show QR / Collect</button>
+                      ) : (
+                        <button onClick={handleCompleteRide} disabled={loading} className="bg-green-600 hover:bg-green-500 py-3 rounded-xl font-bold text-sm">{loading ? '...' : 'Complete Ride'}</button>
+                      )}
+                      <button className="bg-gray-700 hover:bg-gray-600 py-3 rounded-xl font-bold text-sm text-gray-300">Navigate</button>
+                    </>
                   )}
-                  <button className="bg-gray-700 hover:bg-gray-600 py-3 rounded-xl font-bold text-sm text-gray-300">Navigate</button>
                 </div>
               </div>
             </div>
@@ -409,6 +456,7 @@ const DriverPortal = ({ onBack }) => {
         <div className="grid grid-cols-2 gap-4">
           <input name="mobileNo" placeholder="Mobile" value={formData.mobileNo} className="input-field" onChange={handleChange} />
           <input name="mail" placeholder="Email" type="email" className="input-field" onChange={handleChange} value={formData.mail} />
+          <input name="password" placeholder="Password" type="password" className="input-field" onChange={handleChange} value={formData.password} />
         </div>
 
         <input name="licenseNo" placeholder="License No" className="input-field" onChange={handleChange} value={formData.licenseNo} />
@@ -542,6 +590,37 @@ const DriverPortal = ({ onBack }) => {
             </div>
             <button onClick={() => { setShowQr(false); handleCompleteRide(); }} className="w-full bg-green-600 text-white py-3 rounded-xl font-bold">Payment Received</button>
           </div>
+        </div>
+      )}
+
+      {/* --- OTP MODAL --- */}
+      {showOtpModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-gray-900 border border-blue-500/50 rounded-3xl p-6 w-full max-w-sm text-center relative shadow-2xl">
+            <button onClick={() => setShowOtpModal(false)} className="absolute top-4 right-4 text-gray-500 hover:text-white">&times;</button>
+
+            <h3 className="text-xl font-bold text-white mb-2">Enter OTP to Start</h3>
+            <p className="text-gray-400 text-sm mb-6">Ask customer for the 4-digit code</p>
+
+            <div className="flex justify-center mb-6">
+              <input
+                type="tel"
+                maxLength={4}
+                className="bg-gray-800 border border-gray-600 text-white text-3xl font-bold tracking-[1rem] text-center w-full py-4 rounded-xl focus:border-blue-500 outline-none"
+                value={inputOtp}
+                onChange={(e) => setInputOtp(e.target.value.replace(/[^0-9]/g, ''))}
+                autoFocus
+              />
+            </div>
+
+            <button
+              onClick={handleVerifyOtp}
+              disabled={loading || inputOtp.length !== 4}
+              className="w-full bg-blue-600 disabled:bg-gray-700 disabled:text-gray-500 text-white py-4 rounded-xl font-bold text-lg hover:bg-blue-500 transition-all"
+            >
+              {loading ? 'Verifying...' : 'Start Trip'}
+            </button>
+          </motion.div>
         </div>
       )}
 

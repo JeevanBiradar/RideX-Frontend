@@ -2,9 +2,26 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { User, Phone, ShieldCheck, RefreshCw } from 'lucide-react';
 import { checkCustomerStatus } from '../services/api';
+import AlertModal from './AlertModal';
 
 const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
     const [refreshing, setRefreshing] = useState(false);
+
+    // Modal State
+    const [modal, setModal] = useState({
+        open: false,
+        type: 'info', // success, error, warning, info
+        title: '',
+        message: '',
+        onConfirm: null,
+        confirmText: 'Confirm'
+    });
+
+    const closeModal = () => setModal(prev => ({ ...prev, open: false }));
+
+    const showModal = (type, title, message, onConfirm = null, confirmText = 'Okay') => {
+        setModal({ open: true, type, title, message, onConfirm, confirmText });
+    };
 
     // Manual Refresh Handler
     const handleRefresh = async () => {
@@ -15,13 +32,44 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
                 setActiveBooking(res.data.data.activeBooking);
             } else {
                 // Ride ended?
-                alert("Ride seems to have ended.");
-                setStep(1);
+                showModal('info', 'Ride Ended', 'The ride seems to have ended.', () => {
+                    setStep(1);
+                    setActiveBooking(null);
+                }, 'Go to Search');
             }
         } catch (err) {
             console.error(err);
         } finally {
             setRefreshing(false);
+        }
+    };
+
+    // Cancel Ride Logic
+    const handleCancelClick = () => {
+        showModal(
+            'warning',
+            'Cancel Ride?',
+            'Are you sure you want to cancel? Frequent cancellations may incur a penalty.',
+            confirmCancel,
+            'Yes, Cancel'
+        );
+    };
+
+    const confirmCancel = async () => {
+        try {
+            const { cancelBooking } = require('../services/api');
+            const res = await cancelBooking(activeBooking.bookingId || activeBooking.id);
+
+            // Show Success Modal
+            // We use setTimeout to allow opacity transition if needed, but direct update works with Framer AnimatePresence often.
+            // Better to close current and open new one, or just update state.
+            showModal('success', 'Cancelled', res.data.data, () => {
+                setStep(1);
+                setActiveBooking(null);
+            }, 'Okay');
+
+        } catch (e) {
+            showModal('error', 'Cancellation Failed', e.response?.data?.message || e.message);
         }
     };
 
@@ -41,7 +89,16 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                                 <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
                             </span>
-                            <h2 className="text-xl font-bold text-white shadow-black drop-shadow-lg">{activeBooking?.status || 'ON TRIP'}</h2>
+                            <h2 className="text-xl font-bold text-white shadow-black drop-shadow-lg">
+                                {(() => {
+                                    const s = activeBooking?.status;
+                                    if (s === 'PENDING_APPROVAL') return 'Finding Driver...';
+                                    if (s === 'CONFIRMED') return 'Driver Coming';
+                                    if (s === 'IN_TRIP') return 'On Trip';
+                                    if (s === 'COMPLETED') return 'Ride Ended';
+                                    return s || 'ON TRIP';
+                                })()}
+                            </h2>
                         </div>
                     </div>
                     <button onClick={handleRefresh} className={`p-2 rounded-full bg-gray-800/80 hover:bg-gray-700 border border-gray-600 ${refreshing ? 'animate-spin' : ''}`}>
@@ -111,7 +168,27 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
                 <button onClick={() => { setStep(0); setActiveBooking(null); }} className="w-full py-3 rounded-xl text-sm font-medium text-gray-500 hover:text-white hover:bg-gray-800 transition-colors">
                     End Session / Book New
                 </button>
+
+                {/* CANCEL BUTTON */}
+                {(activeBooking?.status === 'PENDING_APPROVAL' || activeBooking?.status === 'CONFIRMED') && (
+                    <button
+                        onClick={handleCancelClick}
+                        className="w-full py-3 rounded-xl text-sm font-bold text-red-500 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 transition-colors mt-2"
+                    >
+                        Cancel Ride
+                    </button>
+                )}
             </div>
+
+            <AlertModal
+                isOpen={modal.open}
+                type={modal.type}
+                title={modal.title}
+                message={modal.message}
+                onConfirm={modal.onConfirm}
+                confirmText={modal.confirmText}
+                onClose={closeModal}
+            />
         </motion.div>
     );
 };

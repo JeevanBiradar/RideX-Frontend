@@ -10,7 +10,9 @@ const SuccessStep = ({ bookingDetails, tripDistance, setStep, setBookingDetails,
                 <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
                     <CheckCircle className="text-green-500" size={40} />
                 </div>
-                <h2 className="text-3xl font-bold text-white">Ride Confirmed!</h2>
+                <h2 className="text-3xl font-bold text-white">
+                    {bookingDetails.status === 'PENDING_APPROVAL' ? 'Request Sent!' : 'Ride Confirmed!'}
+                </h2>
                 <p className="text-gray-400 text-sm mt-2">ID: #{bookingDetails.bookingId}</p>
             </div>
 
@@ -18,7 +20,9 @@ const SuccessStep = ({ bookingDetails, tripDistance, setStep, setBookingDetails,
                 <div className="flex justify-between items-center bg-gray-800/50 p-4 rounded-xl border border-gray-700/50">
                     <div>
                         <p className="text-xs text-gray-400 uppercase">Booking Status</p>
-                        <p className="text-green-400 font-bold tracking-wide">{bookingDetails.status}</p>
+                        <p className="text-green-400 font-bold tracking-wide">
+                            {bookingDetails.status && bookingDetails.status.replace('_', ' ')}
+                        </p>
                     </div>
                     <div className="text-right">
                         <p className="text-xs text-gray-400 uppercase">Payment</p>

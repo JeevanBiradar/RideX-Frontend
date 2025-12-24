@@ -6,6 +6,7 @@ import VehicleGrid from './components/VehicleGrid';
 import SuccessStep from './components/SuccessStep';
 import TrackingStep from './components/TrackingStep';
 import RegistrationStep from './components/RegistrationStep';
+import AlertModal from './components/AlertModal';
 
 const STEPS = {
   LOGIN: 0,
@@ -22,13 +23,14 @@ const RideBooking = ({ onBack }) => {
 
   // Data States
   const [mobile, setMobile] = useState('');
+  const [password, setPassword] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [formData, setFormData] = useState({ source: '', destination: '' });
 
   // Registration Data
   const [regData, setRegData] = useState({
     name: '', age: '', gender: 'Male', email: '',
-    latitude: '', longitude: '', locationName: ''
+    latitude: '', longitude: '', locationName: '', password: ''
   });
 
   const [paymentMethod, setPaymentMethod] = useState('UPI');
@@ -40,6 +42,21 @@ const RideBooking = ({ onBack }) => {
 
   const [errorMsg, setErrorMsg] = useState('');
   const [bookingDetails, setBookingDetails] = useState(null);
+
+  // Modal State
+  const [modal, setModal] = useState({
+    open: false,
+    type: 'info',
+    title: '',
+    message: '',
+    onConfirm: null,
+    confirmText: 'Okay'
+  });
+
+  const closeModal = () => setModal(prev => ({ ...prev, open: false }));
+  const showModal = (type, title, message, onConfirm = null, confirmText = 'Okay') => {
+    setModal({ open: true, type, title, message, onConfirm, confirmText });
+  };
 
   // --- HELPER: Auto-Detect Location ---
   const detectLocation = () => {
@@ -60,11 +77,11 @@ const RideBooking = ({ onBack }) => {
             locationName: detectedName
           }));
         } catch (e) {
-          alert("Could not detect address. Coordinates saved.");
+          showModal('error', 'Location Failed', "Could not detect address. Coordinates saved.");
           setRegData(prev => ({ ...prev, latitude: lat, longitude: lng, locationName: "" }));
         }
       }, () => {
-        alert("Permission denied. Enter manually.");
+        showModal('error', 'Permission Denied', "Please enter address manually.");
         setRegData(prev => ({ ...prev, locationName: "" }));
       });
     }
@@ -73,7 +90,7 @@ const RideBooking = ({ onBack }) => {
   // --- HELPER: Detect Source Location & Convert to Name ---
   const detectSourceLocation = () => {
     if (!navigator.geolocation) {
-      alert("Geolocation not supported");
+      showModal('error', 'Error', "Geolocation not supported");
       return;
     }
 
@@ -101,13 +118,13 @@ const RideBooking = ({ onBack }) => {
         } catch (error) {
           console.error("Reverse Geocoding Failed:", error);
           setFormData(prev => ({ ...prev, source: "" }));
-          alert("Found coordinates, but could not find city name. Please type manually.");
+          showModal('warning', 'City Not Found', "Found coordinates, but could not find city name. Please type manually.");
         }
       },
       (error) => {
         console.error("Geo Error:", error);
         setFormData(prev => ({ ...prev, source: "" }));
-        alert("Could not detect location. Please check browser permissions.");
+        showModal('error', 'Location Error', "Could not detect location. Please check browser permissions.");
       },
       { enableHighAccuracy: true }
     );
@@ -135,11 +152,25 @@ const RideBooking = ({ onBack }) => {
         setActiveBooking(data.activeBooking);
         setStep(STEPS.TRACKING);
       } else {
-        // Pre-fill Source with DB Location
-        if (data.currentLocation) {
-          setFormData(prev => ({ ...prev, source: data.currentLocation }));
+        // CHECK RECENT REJECTION
+        if (data.recentBooking && data.recentBooking.status === 'REJECTED') {
+          showModal('warning', 'Booking Rejected', "Your previous driver rejected the request. Please choose another vehicle.", () => {
+            // Optional: Auto search logic here?
+          }, 'Okay');
+
+          setFormData({
+            source: data.recentBooking.source,
+            destination: data.recentBooking.destination
+          });
+          setStep(STEPS.SEARCH);
+
+        } else {
+          // Pre-fill Source with DB Location
+          if (data.currentLocation) {
+            setFormData(prev => ({ ...prev, source: data.currentLocation }));
+          }
+          setStep(STEPS.SEARCH);
         }
-        setStep(STEPS.SEARCH);
       }
 
     } catch (err) {
@@ -209,6 +240,7 @@ const RideBooking = ({ onBack }) => {
         mobileNo: parseInt(mobile),
         mobileNo: parseInt(mobile),
         email: regData.email,
+        password: regData.password,
         latitude: parseFloat(regData.latitude || 0),
         longitude: parseFloat(regData.longitude || 0),
         locationName: regData.locationName
@@ -241,7 +273,7 @@ const RideBooking = ({ onBack }) => {
       setStep(STEPS.SUCCESS);
     } catch (err) {
       const msg = err.response?.data?.message || 'Booking failed. Driver might be busy.';
-      alert(msg);
+      showModal('error', 'Booking Failed', msg);
     } finally {
       setLoading(false);
     }
@@ -254,6 +286,8 @@ const RideBooking = ({ onBack }) => {
           onBack={onBack}
           mobile={mobile}
           setMobile={setMobile}
+          password={password}
+          setPassword={setPassword}
           handleCheckStatus={handleCheckStatus}
           loading={loading}
           errorMsg={errorMsg}
@@ -311,6 +345,16 @@ const RideBooking = ({ onBack }) => {
           onBack={() => setStep(STEPS.LOGIN)}
         />
       )}
+
+      <AlertModal
+        isOpen={modal.open}
+        onClose={closeModal}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+        onConfirm={modal.onConfirm}
+        confirmText={modal.confirmText}
+      />
     </div>
   );
 };
