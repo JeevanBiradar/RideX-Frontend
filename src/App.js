@@ -1,39 +1,29 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import LandingPage from './LandingPage';
 import RideBooking from './RideBooking';
-import DriverRegistration from './DriverRegistration'; // Import the new file
+import DriverRegistration from './DriverRegistration';
 
 function App() {
   const [view, setView] = useState('landing'); // 'landing' | 'customer' | 'driver'
-  const containerRef = useRef(null);
 
-  // GLOBAL MOUSE TRACKING
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (containerRef.current) {
-        const x = e.clientX;
-        const y = e.clientY + window.scrollY;
-        containerRef.current.style.setProperty("--mouse-x", `${x}px`);
-        containerRef.current.style.setProperty("--mouse-y", `${y}px`);
-      }
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, []);
+  // Determine the theme class based on current view
+  const getDotsTheme = () => {
+    if (view === 'customer') return 'customer';
+    if (view === 'driver') return 'driver';
+    return ''; // Neutral for landing
+  };
 
   return (
-    <div ref={containerRef} className="min-h-screen relative overflow-hidden bg-slate-950 text-white">
+    <div className="min-h-screen relative overflow-hidden">
 
-      {/* 1. Cyber 3D Grid & Sky */}
-      <div className="cyber-container">
-        <div className="cyber-sky-glow" />
-        <div className="cyber-grid-plane" />
+      {/* 1. Flowing Dots Background */}
+      <div className={`dots-container ${getDotsTheme()}`}>
+        <div className="dots-layer" />
+        <div className="dots-layer" />
+        <div className="dots-layer" />
       </div>
 
-      {/* 2. Glow Spotlight */}
-      <div className="spotlight" />
-
-      {/* 3. Main Content Layer */}
+      {/* 2. Main Content Layer */}
       <div className="relative z-10">
         {view === 'landing' && <LandingPage onNavigate={setView} />}
         {view === 'customer' && <RideBooking onBack={() => setView('landing')} />}

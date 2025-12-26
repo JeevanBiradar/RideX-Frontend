@@ -139,45 +139,76 @@ const RideBooking = ({ onBack }) => {
 
   // --- 1. NEW: CHECK STATUS (LOGIN) ---
   const handleCheckStatus = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setLoading(true);
     setErrorMsg('');
 
     try {
+      // 1. Login Logic
+      const { loginUser } = require('./services/api');
+      const loginRes = await loginUser(mobile, password);
+      const token = loginRes.data.data;
+      localStorage.setItem('token', token); // Save Token
+
+      // 2. Fetch Profile
       const response = await checkCustomerStatus(mobile);
       const data = response.data.data;
+
       if (data.name) setCustomerName(data.name);
 
-      if (data.activeBooking !== null) {
+      // 3. Check Active Booking
+      if (data.activeBooking) {
         setActiveBooking(data.activeBooking);
         setStep(STEPS.TRACKING);
-      } else {
-        // CHECK RECENT REJECTION
-        if (data.recentBooking && data.recentBooking.status === 'REJECTED') {
-          showModal('warning', 'Booking Rejected', "Your previous driver rejected the request. Please choose another vehicle.", () => {
-            // Optional: Auto search logic here?
-          }, 'Okay');
-
-          setFormData({
-            source: data.recentBooking.source,
-            destination: data.recentBooking.destination
-          });
-          setStep(STEPS.SEARCH);
-
-        } else {
-          // Pre-fill Source with DB Location
-          if (data.currentLocation) {
-            setFormData(prev => ({ ...prev, source: data.currentLocation }));
-          }
-          setStep(STEPS.SEARCH);
-        }
+        return;
       }
 
+      // 4. Check Recent Rejection or Pre-fill Data
+      if (data.recentBooking && data.recentBooking.status === 'REJECTED') {
+        showModal('warning', 'Booking Rejected', "Your previous driver rejected the request. Please choose another vehicle.");
+        setFormData({
+          source: data.recentBooking.source,
+          destination: data.recentBooking.destination
+        });
+      } else if (data.recentBooking) {
+        // Pre-fill from last booking if available
+        setFormData({
+          source: data.recentBooking.source,
+          destination: data.recentBooking.destination
+        });
+      } else if (data.currentLocation) {
+        // Pre-fill from current location
+        setFormData(prev => ({ ...prev, source: data.currentLocation }));
+      }
+
+      setStep(STEPS.SEARCH);
+
     } catch (err) {
-      if (err.response?.status === 404) {
+      console.error(err);
+      const status = err.response?.status;
+      const message = err.response?.data?.message || '';
+
+      // Clear any invalid token
+      if (status === 401 || status === 403) {
+        localStorage.removeItem('token');
+      }
+
+      if (status === 404 || message.toLowerCase().includes('not found')) {
+        // User Not Found -> Redirect to Register
+        setRegData(prev => ({ ...prev, mobileNo: mobile, password: password }));
         setStep(STEPS.REGISTER);
+      } else if (status === 401) {
+        // Check if it's "user not found" vs "bad credentials"
+        if (message.toLowerCase().includes('not found') || message.toLowerCase().includes('register')) {
+          setRegData(prev => ({ ...prev, mobileNo: mobile, password: password }));
+          setStep(STEPS.REGISTER);
+        } else {
+          setErrorMsg("Invalid mobile number or password");
+        }
+      } else if (status === 403) {
+        setErrorMsg("Access denied. Please check your credentials.");
       } else {
-        setErrorMsg('Network error or server down.');
+        setErrorMsg('Network error or server unavailable.');
       }
     } finally {
       setLoading(false);
@@ -237,7 +268,6 @@ const RideBooking = ({ onBack }) => {
         name: regData.name,
         age: parseInt(regData.age),
         gender: regData.gender,
-        mobileNo: parseInt(mobile),
         mobileNo: parseInt(mobile),
         email: regData.email,
         password: regData.password,

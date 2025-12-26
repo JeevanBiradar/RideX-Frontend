@@ -2,12 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   RIDEX 2.0 - FRESH LIGHT THEME
+   ========================================================================== */
+
+/* --- CSS VARIABLES (Design Tokens) --- */
+:root {
+  /* Background & Surfaces */
+  --bg-primary: #F5F7FA;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FAFBFC;
+
+  /* Text Colors */
+  --text-primary: #1E293B;
+  --text-secondary: #64748B;
+  --text-muted: #94A3B8;
+
+  /* Borders */
+  --border-light: #E2E8F0;
+  --border-medium: #CBD5E1;
+
+  /* Customer Theme (Emerald Green) */
+  --customer-primary: #10B981;
+  --customer-primary-hover: #059669;
+  --customer-light: #D1FAE5;
+  --customer-gradient: linear-gradient(135deg, #10B981, #34D399);
+
+  /* Driver Theme (Vibrant Orange) */
+  --driver-primary: #F97316;
+  --driver-primary-hover: #EA580C;
+  --driver-light: #FFEDD5;
+  --driver-gradient: linear-gradient(135deg, #F97316, #FB923C);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+  /* Dot Animation Colors */
+  --dot-color: rgba(100, 116, 139, 0.15);
+}
+
+/* --- BASE STYLES --- */
 body {
-  background-color: #020617;
-  /* Very dark blue-black (Slate 950) */
-  color: white;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
   overflow-x: hidden;
   margin: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 /* Remove Number Input Arrows */
@@ -21,182 +64,277 @@ input[type=number] {
   -moz-appearance: textfield;
 }
 
-/* --- 1. NEBULA GRADIENT BASE --- */
-/* --- CYBER GRID BACKGROUND (3D) --- */
-.cyber-container {
+/* ==========================================================================
+   FLOWING DOTS BACKGROUND (Ocean Wave Effect)
+   ========================================================================== */
+
+.dots-container {
   position: fixed;
   top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: #020617;
-  /* Dark Slate Base */
   overflow: hidden;
-  perspective: 1000px;
-  /* Depth */
   z-index: 0;
-}
-
-/* The Moving Floor */
-.cyber-grid-plane {
-  position: absolute;
-  bottom: -25%;
-  left: -50%;
-  width: 200%;
-  height: 100%;
-  background-image:
-    linear-gradient(rgba(56, 189, 248, 0.5) 2px, transparent 2px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.5) 2px, transparent 2px);
-  background-size: 100px 100px;
-  transform: rotateX(60deg);
-  /* 3D Tilted Floor */
-  transform-origin: 50% 0%;
-  animation: grid-scroll 2s linear infinite;
-  /* Movement */
-
-  /* Fade into horizon */
-  mask-image: linear-gradient(to bottom, transparent 5%, black 40%, black 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 5%, black 40%, black 100%);
-}
-
-/* The Horizon Glow - REMOVED */
-.cyber-sky-glow {
-  display: none;
-}
-
-/* Floating Particles Layer - Bigger & Brighter */
-.cyber-container::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 70%;
-  background-image:
-    radial-gradient(5px 5px at 10% 20%, rgba(255, 255, 255, 0.9), transparent),
-    radial-gradient(6px 6px at 25% 35%, rgba(56, 189, 248, 1), transparent),
-    radial-gradient(7px 7px at 40% 15%, rgba(255, 255, 255, 0.8), transparent),
-    radial-gradient(5px 5px at 55% 45%, rgba(147, 51, 234, 1), transparent),
-    radial-gradient(6px 6px at 70% 25%, rgba(255, 255, 255, 0.9), transparent),
-    radial-gradient(8px 8px at 85% 10%, rgba(56, 189, 248, 1), transparent),
-    radial-gradient(5px 5px at 15% 55%, rgba(255, 255, 255, 0.7), transparent),
-    radial-gradient(6px 6px at 35% 60%, rgba(56, 189, 248, 1), transparent),
-    radial-gradient(5px 5px at 60% 50%, rgba(255, 255, 255, 0.8), transparent),
-    radial-gradient(7px 7px at 80% 55%, rgba(147, 51, 234, 0.9), transparent),
-    radial-gradient(6px 6px at 5% 40%, rgba(56, 189, 248, 1), transparent),
-    radial-gradient(5px 5px at 92% 35%, rgba(255, 255, 255, 0.9), transparent),
-    radial-gradient(4px 4px at 50% 30%, rgba(56, 189, 248, 1), transparent),
-    radial-gradient(6px 6px at 20% 8%, rgba(147, 51, 234, 1), transparent),
-    radial-gradient(5px 5px at 78% 48%, rgba(255, 255, 255, 0.8), transparent);
-  background-size: 100% 100%;
-  animation: twinkle 5s ease-in-out infinite alternate;
-  z-index: 1;
   pointer-events: none;
 }
 
+/* Individual Dot Layers */
+.dots-layer {
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  top: -50%;
+  left: -50%;
+  background-image:
+    radial-gradient(circle at center, var(--dot-color) 2px, transparent 2px);
+  background-size: 60px 60px;
+  animation: wave-flow 20s linear infinite;
+}
 
+.dots-layer:nth-child(2) {
+  background-size: 80px 80px;
+  animation: wave-flow 25s linear infinite reverse;
+  opacity: 0.7;
+}
 
-@keyframes twinkle {
+.dots-layer:nth-child(3) {
+  background-size: 100px 100px;
+  animation: wave-flow 30s linear infinite;
+  opacity: 0.5;
+}
+
+@keyframes wave-flow {
   0% {
-    opacity: 0.6;
+    transform: translate(0, 0) rotate(0deg);
+  }
+
+  25% {
+    transform: translate(-2%, 3%) rotate(1deg);
   }
 
   50% {
-    opacity: 1;
+    transform: translate(0, 5%) rotate(0deg);
+  }
+
+  75% {
+    transform: translate(2%, 3%) rotate(-1deg);
   }
 
   100% {
-    opacity: 0.7;
+    transform: translate(0, 0) rotate(0deg);
   }
 }
 
-@keyframes grid-scroll {
-  0% {
-    background-position: 0 0;
-  }
-
-  100% {
-    background-position: 0 100px;
-  }
-
-  /* Matches bg-size */
+/* Customer Theme Dots (Green tint) */
+.dots-container.customer .dots-layer {
+  --dot-color: rgba(16, 185, 129, 0.12);
 }
 
-/* --- REFINED MOUSE SPOTLIGHT --- */
-.spotlight {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  /* Crisp "Flashlight" effect - Increased Brightness */
-  background: radial-gradient(600px circle at var(--mouse-x) var(--mouse-y),
-      rgba(255, 255, 255, 0.1),
-      transparent 40%);
-  z-index: 1;
-  pointer-events: none;
-  mix-blend-mode: overlay;
+/* Driver Theme Dots (Orange tint) */
+.dots-container.driver .dots-layer {
+  --dot-color: rgba(249, 115, 22, 0.12);
 }
+
+/* ==========================================================================
+   COMPONENT STYLES
+   ========================================================================== */
 
 @layer components {
 
-  /* Premium Input Field */
-  .input-field {
-    @apply w-full bg-gray-900/60 border border-gray-700/50 rounded-2xl py-4 px-5 text-white placeholder-gray-500 relative z-20 backdrop-blur-xl transition-all duration-300 focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 focus:bg-gray-800/80 outline-none;
-    box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.3);
+  /* --- CARDS --- */
+  .card {
+    @apply bg-white rounded-2xl p-6 relative;
+    box-shadow: var(--shadow-md);
+    border: 1px solid var(--border-light);
+    transition: all 0.3s ease;
   }
 
-  /* Shiny Primary Button */
+  .card:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
+  }
+
+  .card-flat {
+    @apply bg-white rounded-2xl p-6 relative;
+    border: 1px solid var(--border-light);
+  }
+
+  /* --- INPUT FIELDS --- */
+  .input-field {
+    @apply w-full bg-white border rounded-xl py-4 px-5 text-slate-800 placeholder-slate-400 transition-all duration-300 outline-none;
+    border-color: var(--border-medium);
+  }
+
+  .input-field:focus {
+    border-color: var(--customer-primary);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+  }
+
+  /* Driver variant */
+  .input-field.driver:focus {
+    border-color: var(--driver-primary);
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+  }
+
+  /* --- BUTTONS --- */
+
+  /* Customer Primary Button (Green) */
   .btn-primary {
-    @apply w-full bg-gradient-to-r from-blue-600 to-purple-600 py-4 rounded-2xl font-bold text-lg text-white hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed relative z-20 overflow-hidden;
-    box-shadow: 0 8px 30px rgba(37, 99, 235, 0.3);
-    background-size: 200% auto;
+    @apply w-full py-4 rounded-xl font-semibold text-lg text-white transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed relative overflow-hidden;
+    background: var(--customer-gradient);
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
   }
 
   .btn-primary:not(:disabled):hover {
-    box-shadow: 0 8px 35px rgba(37, 99, 235, 0.5);
-    background-position: right center;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
   }
 
+  .btn-primary:not(:disabled):active {
+    transform: translateY(0);
+  }
 
+  /* Driver Primary Button (Orange) */
+  .btn-primary.driver {
+    background: var(--driver-gradient);
+    box-shadow: 0 4px 14px rgba(249, 115, 22, 0.3);
+  }
 
-  /* Glass Panel with Edge Light */
+  .btn-primary.driver:not(:disabled):hover {
+    box-shadow: 0 6px 20px rgba(249, 115, 22, 0.4);
+  }
+
+  /* Secondary/Outline Button */
+  .btn-secondary {
+    @apply w-full py-4 rounded-xl font-semibold text-lg transition-all duration-300 bg-white border-2;
+    border-color: var(--border-medium);
+    color: var(--text-primary);
+  }
+
+  .btn-secondary:hover {
+    background-color: var(--bg-primary);
+    border-color: var(--customer-primary);
+    color: var(--customer-primary);
+  }
+
+  .btn-secondary.driver:hover {
+    border-color: var(--driver-primary);
+    color: var(--driver-primary);
+  }
+
+  /* --- GLASS PANEL (For Modals & Overlays) --- */
   .glass-panel {
-    @apply bg-gray-900/80 backdrop-blur-2xl border border-white/10 rounded-3xl relative z-20 shadow-2xl;
-    box-shadow:
-      0 4px 6px -1px rgba(0, 0, 0, 0.1),
-      0 2px 4px -1px rgba(0, 0, 0, 0.06),
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
-    /* Top Edge Light */
+    @apply bg-white/95 backdrop-blur-xl rounded-3xl relative;
+    box-shadow: var(--shadow-xl);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+  }
+
+  /* --- BADGES --- */
+  .badge {
+    @apply px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase;
+  }
+
+  .badge-customer {
+    background-color: var(--customer-light);
+    color: var(--customer-primary);
+  }
+
+  .badge-driver {
+    background-color: var(--driver-light);
+    color: var(--driver-primary);
   }
 
   .badge-gray {
-    @apply px-3 py-1 bg-gray-800/80 rounded-full text-xs font-bold tracking-wider text-gray-400 border border-gray-700/50 uppercase;
+    @apply bg-slate-100 text-slate-500 border border-slate-200;
   }
 
+  /* --- STAT CARDS --- */
   .stat-card {
-    @apply bg-gray-900/40 p-4 rounded-2xl border border-white/5 text-center backdrop-blur-md transition-all hover:bg-gray-800/40;
+    @apply bg-slate-50 p-4 rounded-xl border border-slate-100 text-center transition-all;
+  }
+
+  .stat-card:hover {
+    background-color: white;
+    box-shadow: var(--shadow-md);
+  }
+
+  /* --- FLOATING CARD (Decorative) --- */
+  .floating-card {
+    @apply bg-white rounded-2xl p-4 shadow-lg border border-slate-100;
+    animation: float 6s ease-in-out infinite;
   }
 }
 
-/* Animations */
+/* ==========================================================================
+   ANIMATIONS
+   ========================================================================== */
+
 @keyframes float {
   0% {
-    transform: translateY(0px);
+    transform: translateY(0px) rotate(0deg);
   }
 
   50% {
-    transform: translateY(-10px);
+    transform: translateY(-15px) rotate(2deg);
   }
 
   100% {
-    transform: translateY(0px);
+    transform: translateY(0px) rotate(0deg);
   }
 }
 
 .animate-float {
   animation: float 6s ease-in-out infinite;
 }
+
+.animate-float-delayed {
+  animation: float 7s ease-in-out infinite;
+  animation-delay: 1s;
+}
+
+/* Fade In Up */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.5s ease-out forwards;
+}
+
+/* Pulse Ring (for status indicators) */
+@keyframes pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.pulse-ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  animation: pulse-ring 1.5s ease-out infinite;
+}
+
+/* ==========================================================================
+   UTILITY CLASSES
+   ========================================================================== */
 
 /* Hide Scrollbar but allow scrolling */
 .no-scrollbar::-webkit-scrollbar {
@@ -205,7 +343,25 @@ input[type=number] {
 
 .no-scrollbar {
   -ms-overflow-style: none;
-  /* IE and Edge */
   scrollbar-width: none;
-  /* Firefox */
+}
+
+/* Text Gradient */
+.text-gradient-customer {
+  background: var(--customer-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.text-gradient-driver {
+  background: var(--driver-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Backdrop for modals */
+.backdrop {
+  @apply fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40;
 }

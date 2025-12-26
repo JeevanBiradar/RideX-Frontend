@@ -127,6 +127,15 @@ const DriverPortal = ({ onBack }) => {
     setError('');
 
     try {
+      // 1. Real Login Call
+      const { loginUser, checkDriverStatus } = require('./services/api');
+      const loginRes = await loginUser(mobile, password);
+      const token = loginRes.data.data;
+
+      // 2. Save Token
+      localStorage.setItem('token', token);
+
+      // 3. Get Driver Profile (Now Authenticated)
       const response = await checkDriverStatus(mobile);
       const data = response.data.data;
 
@@ -134,18 +143,36 @@ const DriverPortal = ({ onBack }) => {
       setIsOnline(data.online);
 
       if (data.currentRide) {
-        setStep(1); // Stay on Dashboard (Unified View)
+        setStep(1);
       } else {
-        setStep(1); // Go to Dashboard
+        setStep(1);
       }
 
     } catch (err) {
-      if (err.response?.status === 404) {
+      const status = err.response?.status;
+      const message = err.response?.data?.message || '';
+
+      // Clear any invalid token
+      if (status === 401 || status === 403) {
+        localStorage.removeItem('token');
+      }
+
+      if (status === 404 || message.toLowerCase().includes('not found')) {
         // Driver not found -> Pre-fill mobile and go to Register
-        setFormData(prev => ({ ...prev, mobileNo: mobile }));
+        setFormData(prev => ({ ...prev, mobileNo: mobile, password: password }));
         setStep(3);
+      } else if (status === 401) {
+        // Check if it's "user not found" vs "bad credentials"
+        if (message.toLowerCase().includes('not found') || message.toLowerCase().includes('register')) {
+          setFormData(prev => ({ ...prev, mobileNo: mobile, password: password }));
+          setStep(3);
+        } else {
+          setError("Invalid mobile number or password");
+        }
+      } else if (status === 403) {
+        setError("Access denied. Please check your credentials.");
       } else {
-        setError('Connection failed. Server might be down.');
+        setError('Login failed. Check connection.');
       }
     } finally {
       setLoading(false);
@@ -237,20 +264,20 @@ const DriverPortal = ({ onBack }) => {
 
   // STEP 0: LOGIN
   const renderLogin = () => (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-md w-full glass-panel p-8 relative">
-      <button onClick={onBack} className="absolute top-6 left-6 text-gray-400 hover:text-white"><ArrowLeft size={20} /></button>
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-100 relative">
+      <button onClick={onBack} className="absolute top-6 left-6 text-slate-400 hover:text-slate-600"><ArrowLeft size={20} /></button>
       <div className="text-center mb-8">
-        <div className="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-          <Car className="text-purple-400" size={32} />
+        <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+          <Car className="text-white" size={32} />
         </div>
-        <h2 className="text-2xl font-bold">Driver Portal</h2>
-        <p className="text-gray-400">Login to manage rides</p>
+        <h2 className="text-2xl font-bold text-slate-800">Driver Portal</h2>
+        <p className="text-slate-500">Login to manage rides</p>
       </div>
       <form onSubmit={handleCheckStatus} className="space-y-4">
         <input
           type="number"
           placeholder="Mobile Number"
-          className="input-field text-center text-lg tracking-widest"
+          className="input-field driver text-center text-lg tracking-widest"
           value={mobile}
           onChange={e => setMobile(e.target.value)}
           required
@@ -258,13 +285,13 @@ const DriverPortal = ({ onBack }) => {
         <input
           type="password"
           placeholder="Password"
-          className="input-field text-center text-lg tracking-widest"
+          className="input-field driver text-center text-lg"
           value={password}
           onChange={e => setPassword(e.target.value)}
           required
         />
-        {error && <p className="text-red-400 text-sm text-center">{error}</p>}
-        <button disabled={loading} className="btn-primary bg-gradient-to-r from-purple-600 to-blue-600">
+        {error && <p className="text-red-500 text-sm text-center bg-red-50 p-2 rounded-xl">{error}</p>}
+        <button disabled={loading} className="btn-primary driver">
           {loading ? 'Verifying...' : 'Continue'}
         </button>
       </form>
@@ -278,115 +305,189 @@ const DriverPortal = ({ onBack }) => {
 
     return (
       <div className="max-w-lg w-full space-y-4 relative">
-        {/* Header */}
+        {/* Logout Button */}
         <button
           onClick={() => setStep(0)}
-          className="absolute -top-12 left-0 text-gray-400 hover:text-white flex items-center gap-2">
-          <ArrowLeft size={20} /> Logout
+          className="absolute -top-12 left-0 text-slate-400 hover:text-slate-600 flex items-center gap-2 text-sm font-medium">
+          <ArrowLeft size={18} /> Logout
         </button>
 
-        <div className="glass-panel p-6 flex justify-between items-center">
-          <div>
-            <h2 className="text-xl font-bold">{driverData?.name}</h2>
-            <p className="text-gray-400 text-sm">{driverData?.vechileno || 'Vehicle Not Found'}</p>
+        {/* Driver Header Card */}
+        <div className="bg-white rounded-2xl p-5 shadow-lg border border-slate-100 flex justify-between items-center">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
+              <User size={24} className="text-orange-600" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-800">{driverData?.name}</h2>
+              <p className="text-slate-500 text-sm">{driverData?.vechileno || 'Vehicle Not Found'}</p>
+            </div>
           </div>
-          <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-green-500 shadow-[0_0_10px_#22c55e]' : 'bg-red-500'}`} />
+          <div className="flex items-center gap-2">
+            {/* Show different status based on ride state */}
+            {ride ? (
+              <>
+                <span className="text-xs font-medium text-orange-600">On Trip</span>
+                <div className="w-3 h-3 rounded-full bg-orange-500 animate-pulse" />
+              </>
+            ) : (
+              <>
+                <span className="text-xs text-slate-500">{isOnline ? 'Online' : 'Offline'}</span>
+                <div className={`w-3 h-3 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-red-500'}`} />
+              </>
+            )}
+          </div>
         </div>
 
         {/* --- DYNAMIC MIDDLE SECTION --- */}
         {ride ? (
           ride.status === 'PENDING_APPROVAL' ? (
             /* CASE A: NEW REQUEST */
-            <div className="w-full bg-blue-600/20 border border-blue-500 rounded-3xl p-6 relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-full h-1 bg-blue-500"></div>
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="text-xl font-bold text-white">New Ride Request</h3>
-                  <p className="text-blue-300 text-sm">Action Required</p>
+            <div className="bg-white rounded-2xl shadow-lg border-2 border-orange-200 overflow-hidden">
+              <div className="bg-gradient-to-r from-orange-500 to-orange-600 p-4 text-center">
+                <h3 className="text-xl font-bold text-white">🔔 New Ride Request</h3>
+                <p className="text-orange-100 text-sm">Action Required</p>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {/* Route Info with connector line */}
+                <div className="relative">
+                  {/* Vertical connector line */}
+                  <div className="absolute left-5 top-10 bottom-10 w-0.5 bg-gradient-to-b from-emerald-400 to-orange-400"></div>
+
+                  <div className="space-y-3 relative">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center shrink-0 z-10">
+                        <MapPin size={18} className="text-emerald-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-slate-400 uppercase font-medium">Pickup</p>
+                        <p className="text-slate-700 font-medium">{ride.source}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center shrink-0 z-10">
+                        <Navigation size={18} className="text-orange-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs text-slate-400 uppercase font-medium">Drop</p>
+                        <p className="text-slate-700 font-medium">{ride.destination}</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div className="bg-blue-500 text-white text-xs font-bold px-2 py-1 rounded">PENDING</div>
-              </div>
 
-              <div className="space-y-2 mb-6 text-sm">
-                <p className="text-gray-300"><span className="text-gray-500">Pickup:</span> {ride.source}</p>
-                <p className="text-gray-300"><span className="text-gray-500">Drop:</span> {ride.destination}</p>
-                <p className="text-gray-300"><span className="text-gray-500">Fare:</span> ₹{ride.fare}</p>
-              </div>
+                {/* Fare */}
+                <div className="bg-orange-50 p-4 rounded-xl border border-orange-200 flex justify-between items-center">
+                  <span className="text-orange-600 font-medium">Estimated Fare</span>
+                  <span className="text-2xl font-bold text-orange-600">₹{ride.fare}</span>
+                </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => handleRespond(ride.bookingId, false)}
-                  className="py-3 rounded-xl font-bold bg-red-500/20 text-red-400 border border-red-500/50 hover:bg-red-500/30">
-                  Reject
-                </button>
-                <button
-                  onClick={() => handleRespond(ride.bookingId, true)}
-                  className="py-3 rounded-xl font-bold bg-green-500 text-white hover:bg-green-600 shadow-lg shadow-green-500/20">
-                  Accept
-                </button>
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => handleRespond(ride.bookingId, false)}
+                    className="py-4 rounded-xl font-bold bg-red-50 text-red-500 border border-red-200 hover:bg-red-100 transition-colors">
+                    Reject
+                  </button>
+                  <button
+                    onClick={() => handleRespond(ride.bookingId, true)}
+                    className="py-4 rounded-xl font-bold bg-emerald-500 text-white hover:bg-emerald-600 shadow-lg transition-colors">
+                    Accept
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
-            /* CASE B: ACTIVE RIDE (Embedded) */
-            <div className="glass-panel border-purple-500/50 p-0 overflow-hidden">
-              <div className="bg-purple-600 p-4 text-center">
-                <h2 className="text-white font-bold text-lg">Current Passenger</h2>
+            /* CASE B: ACTIVE RIDE */
+            <div className="bg-white rounded-2xl shadow-lg border border-slate-100 overflow-hidden">
+              <div className="bg-gradient-to-r from-orange-500 to-orange-600 p-4 text-center">
+                <h2 className="text-white font-bold text-lg">🚗 Current Passenger</h2>
               </div>
 
-              <div className="p-4 space-y-4">
-                {/* Route */}
-                <div className="space-y-3 relative text-sm">
-                  <div className="absolute left-[15px] top-2 bottom-2 w-0.5 bg-gray-700 -z-10"></div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
-                      <MapPin size={14} className="text-blue-400" />
+              <div className="p-5 space-y-4">
+                {/* Route with connector line */}
+                <div className="relative">
+                  {/* Vertical connector line */}
+                  <div className="absolute left-5 top-10 bottom-10 w-0.5 bg-gradient-to-b from-emerald-400 to-orange-400"></div>
+
+                  <div className="space-y-3 relative">
+                    {/* Pickup */}
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center shrink-0 z-10">
+                        <MapPin size={18} className="text-emerald-600" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-xs text-slate-400 uppercase font-medium">Pickup</p>
+                        <p className="text-slate-700 font-medium">{ride?.pickupLocation || ride?.source}</p>
+                      </div>
                     </div>
-                    <p className="text-white truncate">{ride?.pickupLocation || ride?.source}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-gray-800 rounded-full flex items-center justify-center border border-gray-600 shrink-0">
-                      <Navigation size={14} className="text-purple-400" />
+
+                    {/* Destination */}
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center shrink-0 z-10">
+                        <Navigation size={18} className="text-orange-600" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-xs text-slate-400 uppercase font-medium">Destination</p>
+                        <p className="text-slate-700 font-medium">{ride?.dropLocation || ride?.destination}</p>
+                      </div>
                     </div>
-                    <p className="text-white truncate">{ride?.dropLocation || ride?.destination}</p>
                   </div>
                 </div>
 
-                {/* Customer */}
-                <div className="bg-gray-800/50 p-3 rounded-xl border border-gray-700 text-xs">
-                  <div className="flex justify-between items-center mb-1">
-                    <p className="text-gray-400">Customer</p>
-                    <p className="text-white font-bold text-sm">{ride?.customername}</p>
+                {/* Customer Info */}
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-xs text-slate-400 uppercase">Customer</span>
+                    <span className="text-slate-800 font-bold">{ride?.customername}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <p className="text-gray-400">Mobile</p>
-                    <p className="text-white font-mono">{ride?.customermobileno}</p>
+                    <span className="text-xs text-slate-400 uppercase">Mobile</span>
+                    <a href={`tel:${ride?.customermobileno}`} className="text-orange-600 font-mono font-medium">
+                      {ride?.customermobileno}
+                    </a>
                   </div>
                 </div>
 
-                {/* Payment Info */}
-                <div className="flex justify-between items-center bg-gray-900/50 p-3 rounded-lg">
-                  <span className="text-gray-400 text-xs">Fare to Collect</span>
-                  <span className="text-green-400 font-bold text-lg">₹{ride?.fare}</span>
+                {/* Fare */}
+                <div className="bg-emerald-50 p-4 rounded-xl border border-emerald-200 flex justify-between items-center">
+                  <span className="text-emerald-700 font-medium">Fare to Collect</span>
+                  <span className="text-2xl font-bold text-emerald-600">₹{ride?.fare}</span>
                 </div>
 
                 {/* Actions */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-3">
                   {ride.status === 'CONFIRMED' ? (
                     <button
                       onClick={() => setShowOtpModal(true)}
                       disabled={loading}
-                      className="col-span-2 bg-blue-600 hover:bg-blue-500 py-4 rounded-xl font-bold text-lg animate-pulse"
+                      className="col-span-2 bg-orange-500 hover:bg-orange-600 py-4 rounded-xl font-bold text-white text-lg shadow-lg transition-colors"
                     >
-                      Start Ride (Enter OTP)
+                      🔑 Start Ride (Enter OTP)
                     </button>
                   ) : (
                     <>
                       {isUpi ? (
-                        <button onClick={handleShowQr} disabled={loading} className="bg-purple-600 hover:bg-purple-500 py-3 rounded-xl font-bold text-sm">Show QR / Collect</button>
+                        <button
+                          onClick={handleShowQr}
+                          disabled={loading}
+                          className="bg-orange-500 hover:bg-orange-600 py-3 rounded-xl font-bold text-white text-sm transition-colors"
+                        >
+                          Show QR / Collect
+                        </button>
                       ) : (
-                        <button onClick={handleCompleteRide} disabled={loading} className="bg-green-600 hover:bg-green-500 py-3 rounded-xl font-bold text-sm">{loading ? '...' : 'Complete Ride'}</button>
+                        <button
+                          onClick={handleCompleteRide}
+                          disabled={loading}
+                          className="bg-emerald-500 hover:bg-emerald-600 py-3 rounded-xl font-bold text-white text-sm transition-colors"
+                        >
+                          {loading ? '...' : 'Complete Ride'}
+                        </button>
                       )}
-                      <button className="bg-gray-700 hover:bg-gray-600 py-3 rounded-xl font-bold text-sm text-gray-300">Navigate</button>
+                      <button className="bg-slate-700 hover:bg-slate-800 py-3 rounded-xl font-bold text-white text-sm transition-colors">
+                        Navigate
+                      </button>
                     </>
                   )}
                 </div>
@@ -394,7 +495,7 @@ const DriverPortal = ({ onBack }) => {
             </div>
           )
         ) : (
-          /* CASE C: IDLE (Online/Offline) */
+          /* CASE C: IDLE (Online/Offline Toggle) */
           <button
             onClick={async () => {
               setLoading(true);
@@ -409,26 +510,32 @@ const DriverPortal = ({ onBack }) => {
               }
             }}
             disabled={loading}
-            className={`w-full py-8 rounded-3xl border transition-all flex flex-col items-center justify-center gap-2 ${isOnline
-              ? 'bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20'
-              : 'bg-red-500/10 border-red-500/50 text-red-400 hover:bg-red-500/20'
+            className={`w-full py-10 rounded-2xl border-2 transition-all flex flex-col items-center justify-center gap-3 bg-white shadow-lg ${isOnline
+              ? 'border-emerald-400'
+              : 'border-slate-200 hover:border-orange-300'
               }`}
           >
-            <Power size={48} />
-            <span className="text-2xl font-bold">{isOnline ? 'YOU ARE ONLINE' : 'GO ONLINE'}</span>
-            <span className="text-sm opacity-70">{isOnline ? 'Searching for rides...' : 'You are currently offline'}</span>
+            <div className={`w-20 h-20 rounded-full flex items-center justify-center ${isOnline ? 'bg-emerald-100' : 'bg-slate-100'}`}>
+              <Power size={40} className={isOnline ? 'text-emerald-500' : 'text-slate-400'} />
+            </div>
+            <span className={`text-2xl font-bold ${isOnline ? 'text-emerald-600' : 'text-slate-700'}`}>
+              {isOnline ? 'YOU ARE ONLINE' : 'GO ONLINE'}
+            </span>
+            <span className="text-sm text-slate-400">
+              {isOnline ? '🔍 Searching for rides...' : 'Tap to start accepting rides'}
+            </span>
           </button>
         )}
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 gap-4">
-          <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
-            <p className="text-gray-400 text-xs uppercase">Today's Earnings</p>
-            <p className="text-2xl font-bold text-white">₹{driverData?.earnings || 0}</p>
+          <div className="bg-white p-5 rounded-2xl shadow-lg border border-slate-100 text-center">
+            <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Today's Earnings</p>
+            <p className="text-2xl font-bold text-slate-800">₹{driverData?.earnings || 0}</p>
           </div>
-          <div className="bg-gray-900/60 p-4 rounded-2xl border border-gray-700 text-center">
-            <p className="text-gray-400 text-xs uppercase">Rides Completed</p>
-            <p className="text-2xl font-bold text-white">{driverData?.totalRides || 0}</p>
+          <div className="bg-white p-5 rounded-2xl shadow-lg border border-slate-100 text-center">
+            <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Rides Completed</p>
+            <p className="text-2xl font-bold text-slate-800">{driverData?.totalRides || 0}</p>
           </div>
         </div>
       </div>
@@ -437,62 +544,89 @@ const DriverPortal = ({ onBack }) => {
 
   // STEP 3: REGISTRATION
   const renderRegistration = () => (
-    <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="max-w-lg w-full glass-panel p-8 relative h-[80vh] overflow-y-auto no-scrollbar">
-      <button onClick={() => setStep(0)} className="mb-4 text-gray-400 hover:text-white flex items-center gap-2"><ArrowLeft size={16} /> Back to Login</button>
-      <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-        <User className="text-purple-400" /> New Driver Registration
-      </h2>
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-100 relative h-[80vh] overflow-y-auto no-scrollbar">
+      <button onClick={() => setStep(0)} className="mb-4 text-slate-400 hover:text-slate-600 flex items-center gap-2 text-sm font-medium"><ArrowLeft size={16} /> Back to Login</button>
+
+      {/* Header */}
+      <div className="flex items-center gap-3 mb-6">
+        <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center">
+          <User className="text-white" size={24} />
+        </div>
+        <div>
+          <h2 className="text-2xl font-bold text-slate-800">New Driver</h2>
+          <p className="text-slate-500 text-sm">Create your driver account</p>
+        </div>
+      </div>
 
       <div className="space-y-4">
+        {/* Personal Details Section */}
+        <div className="flex items-center gap-2 mb-2">
+          <User size={16} className="text-orange-500" />
+          <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider">Personal Details</h3>
+        </div>
+
         <div className="grid grid-cols-2 gap-4">
-          <input name="name" placeholder="Full Name" className="col-span-2 input-field" onChange={handleChange} value={formData.name} />
-          <input name="age" placeholder="Age" type="number" className="input-field" onChange={handleChange} value={formData.age} />
-          <select name="gender" className="input-field" onChange={handleChange} value={formData.gender}>
-            <option value="Male" className="text-black">Male</option>
-            <option value="Female" className="text-black">Female</option>
+          <input name="name" placeholder="Full Name" className="col-span-2 input-field driver" onChange={handleChange} value={formData.name} />
+          <input name="age" placeholder="Age" type="number" className="input-field driver" onChange={handleChange} value={formData.age} />
+          <select name="gender" className="input-field driver" onChange={handleChange} value={formData.gender}>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
           </select>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <input name="mobileNo" placeholder="Mobile" value={formData.mobileNo} className="input-field" onChange={handleChange} />
-          <input name="mail" placeholder="Email" type="email" className="input-field" onChange={handleChange} value={formData.mail} />
-          <input name="password" placeholder="Password" type="password" className="input-field" onChange={handleChange} value={formData.password} />
+          <input name="mobileNo" placeholder="Mobile Number" value={formData.mobileNo} className="input-field driver" onChange={handleChange} />
+          <input name="mail" placeholder="Email" type="email" className="input-field driver" onChange={handleChange} value={formData.mail} />
+          <input name="password" placeholder="Password" type="password" className="col-span-2 input-field driver" onChange={handleChange} value={formData.password} />
         </div>
 
-        <input name="licenseNo" placeholder="License No" className="input-field" onChange={handleChange} value={formData.licenseNo} />
-        <input name="upiId" placeholder="UPI ID" className="input-field" onChange={handleChange} value={formData.upiId} />
+        <input name="licenseNo" placeholder="Driving License No" className="input-field driver" onChange={handleChange} value={formData.licenseNo} />
+        <input name="upiId" placeholder="UPI ID (for payments)" className="input-field driver" onChange={handleChange} value={formData.upiId} />
 
-        <h3 className="text-lg font-bold pt-4 text-purple-300">Vehicle Details</h3>
+        {/* Vehicle Details Section */}
+        <div className="flex items-center gap-2 mt-6 mb-2">
+          <Car size={16} className="text-orange-500" />
+          <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider">Vehicle Details</h3>
+        </div>
+
         <div className="grid grid-cols-2 gap-4">
-          <input name="vehicleName" placeholder="Vehicle Name" className="input-field" onChange={handleChange} value={formData.vehicleName} />
-          <input name="model" placeholder="Model Year" className="input-field" onChange={handleChange} value={formData.model} />
-          <input name="vehicleNo" placeholder="Plate No" className="input-field" onChange={handleChange} value={formData.vehicleNo} />
-          <select name="type" className="input-field" onChange={handleChange} value={formData.type}>
-            <option value="Sedan" className="text-black">Sedan</option>
-            <option value="SUV" className="text-black">SUV</option>
+          <input name="vehicleName" placeholder="Vehicle Name (e.g. Swift)" className="input-field driver" onChange={handleChange} value={formData.vehicleName} />
+          <input name="model" placeholder="Model Year" className="input-field driver" onChange={handleChange} value={formData.model} />
+          <input name="vehicleNo" placeholder="Plate No (e.g. KA-01-AB-1234)" className="input-field driver" onChange={handleChange} value={formData.vehicleNo} />
+          <select name="type" className="input-field driver" onChange={handleChange} value={formData.type}>
+            <option value="Sedan">Sedan</option>
+            <option value="SUV">SUV</option>
+            <option value="Hatchback">Hatchback</option>
+            <option value="Auto">Auto</option>
           </select>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          <input name="capacity" placeholder="Seats" type="number" className="input-field" onChange={handleChange} value={formData.capacity} />
-          <input name="pricePerKm" placeholder="₹/km" type="number" className="input-field" onChange={handleChange} value={formData.pricePerKm} />
-          <input name="averageSpeed" placeholder="Speed" type="number" className="input-field" onChange={handleChange} value={formData.averageSpeed} />
+        <div className="grid grid-cols-3 gap-3">
+          <input name="capacity" placeholder="Seats" type="number" className="input-field driver" onChange={handleChange} value={formData.capacity} />
+          <input name="pricePerKm" placeholder="₹/km" type="number" className="input-field driver" onChange={handleChange} value={formData.pricePerKm} />
+          <input name="averageSpeed" placeholder="Avg Speed" type="number" className="input-field driver" onChange={handleChange} value={formData.averageSpeed} />
         </div>
 
-        {/* Location */}
-        <div className="bg-gray-800/50 p-4 rounded-xl border border-gray-700 mt-4">
+        {/* Location Section */}
+        <div className="bg-orange-50 p-4 rounded-xl border border-orange-200 mt-4">
           <div className="flex justify-between items-center mb-3">
-            <span className="text-sm text-gray-400 flex items-center gap-2"><MapPin size={14} /> Base Location</span>
-            <button type="button" onClick={detectLocation} className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1">
+            <span className="text-sm text-orange-700 font-medium flex items-center gap-2">
+              <MapPin size={14} /> Base Location
+            </span>
+            <button type="button" onClick={detectLocation} className="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1 font-medium">
               <Crosshair size={12} /> Detect Me
             </button>
           </div>
-          <div className="mt-2">
-            <input name="locationName" placeholder="City or Base Location (e.g. Indiranagar)" className="input-field w-full" value={formData.locationName} onChange={handleChange} />
-          </div>
+          <input name="locationName" placeholder="City or Area (e.g. Indiranagar)" className="input-field driver w-full bg-white" value={formData.locationName} onChange={handleChange} />
         </div>
 
-        <button onClick={handleSubmit} className="btn-primary mt-4">Submit Registration</button>
+        {/* Error */}
+        {error && <p className="text-red-500 text-sm text-center bg-red-50 p-3 rounded-xl">{error}</p>}
+
+        {/* Submit Button */}
+        <button onClick={handleSubmit} disabled={loading} className="btn-primary driver mt-4">
+          {loading ? 'Submitting...' : 'Submit Registration'}
+        </button>
       </div>
     </motion.div>
   );
@@ -503,30 +637,34 @@ const DriverPortal = ({ onBack }) => {
       {step === 1 && renderDashboard()}
       {step === 3 && renderRegistration()}
       {step === 4 && (
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-green-400 mb-4">Registration Successful!</h2>
-          <button onClick={() => setStep(0)} className="btn-primary">Login Now</button>
+        <div className="text-center bg-white rounded-3xl p-8 shadow-xl border border-slate-100">
+          <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <CheckCircle className="text-emerald-500" size={40} />
+          </div>
+          <h2 className="text-2xl font-bold text-slate-800 mb-2">Registration Successful!</h2>
+          <p className="text-slate-500 mb-6">Your driver account has been created.</p>
+          <button onClick={() => setStep(0)} className="btn-primary driver">Login Now</button>
         </div>
       )}
 
       {/* --- CONFIRMATION MODAL --- */}
       {showConfirmEnd && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-6">
-          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-gray-900 border border-gray-700 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
-            <div className="w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <AlertTriangle className="text-yellow-500" size={32} />
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-6">
+          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl border border-slate-100">
+            <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle className="text-amber-500" size={32} />
             </div>
-            <h3 className="text-xl font-bold text-white mb-2">End Trip?</h3>
-            <p className="text-gray-400 text-sm mb-6">Are you sure you have reached the destination and collected payment?</p>
+            <h3 className="text-xl font-bold text-slate-800 mb-2">End Trip?</h3>
+            <p className="text-slate-500 text-sm mb-6">Are you sure you have reached the destination and collected payment?</p>
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => setShowConfirmEnd(false)}
-                className="py-3 rounded-xl font-semibold bg-gray-800 text-gray-300 hover:bg-gray-700">
+                className="py-3 rounded-xl font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
                 Cancel
               </button>
               <button
                 onClick={confirmEndRide}
-                className="py-3 rounded-xl font-bold bg-green-600 text-white hover:bg-green-500 shadow-lg shadow-green-500/20">
+                className="py-3 rounded-xl font-bold bg-emerald-500 text-white hover:bg-emerald-600 transition-colors">
                 Yes, Complete
               </button>
             </div>
@@ -536,77 +674,76 @@ const DriverPortal = ({ onBack }) => {
 
       {/* --- SUCCESS MODAL --- */}
       {showSuccessModal && (
-        <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center z-50 p-6">
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-md flex items-center justify-center z-50 p-6">
           <motion.div
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="bg-gray-900 border border-green-500/30 rounded-3xl p-8 max-w-sm w-full text-center shadow-[0_0_50px_rgba(34,197,94,0.2)] relative overflow-hidden"
+            className="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl border border-emerald-200 relative overflow-hidden"
           >
-            {/* Confetti / Shine effect background */}
-            <div className="absolute inset-0 bg-gradient-to-b from-green-500/10 to-transparent pointer-events-none"></div>
-
-            <div className="relative z-10">
-              <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/40 animate-bounce">
-                <CheckCircle className="text-white" size={40} />
-              </div>
-              <h2 className="text-2xl font-bold text-white mb-1">Ride Completed!</h2>
-              <p className="text-green-400 font-medium mb-6">Payment Verified</p>
-
-              <div className="bg-gray-800/50 p-4 rounded-2xl border border-gray-700 mb-6">
-                <p className="text-gray-400 text-xs uppercase mb-1">Earnings Added</p>
-                <p className="text-3xl font-bold text-white flex items-center justify-center gap-2">
-                  <Wallet size={24} className="text-gray-500" /> ₹{earnedAmount}
-                </p>
-              </div>
-
-              <button
-                onClick={closeSuccessModal}
-                className="w-full py-4 rounded-xl font-bold bg-white text-black hover:bg-gray-200 shadow-xl transition-all"
-              >
-                Back to Dashboard
-              </button>
+            <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+              <CheckCircle className="text-white" size={40} />
             </div>
+            <h2 className="text-2xl font-bold text-slate-800 mb-1">Ride Completed!</h2>
+            <p className="text-emerald-600 font-medium mb-6">Payment Verified</p>
+
+            <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-200 mb-6">
+              <p className="text-slate-400 text-xs uppercase mb-1">Earnings Added</p>
+              <p className="text-3xl font-bold text-slate-800 flex items-center justify-center gap-2">
+                <Wallet size={24} className="text-emerald-500" /> ₹{earnedAmount}
+              </p>
+            </div>
+
+            <button
+              onClick={closeSuccessModal}
+              className="w-full py-4 rounded-xl font-bold bg-slate-800 text-white hover:bg-slate-700 transition-colors"
+            >
+              Back to Dashboard
+            </button>
           </motion.div>
         </div>
       )}
+
       {/* --- QR MODAL --- */}
       {showQr && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center relative">
-            <button onClick={() => setShowQr(false)} className="absolute top-2 right-2 text-gray-500 p-2 text-2xl">&times;</button>
-            <h3 className="text-black text-xl font-bold mb-2">Scan to Pay</h3>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center relative shadow-2xl border border-slate-100">
+            <button onClick={() => setShowQr(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+            <h3 className="text-slate-800 text-xl font-bold mb-2">Scan to Pay</h3>
             {driverData?.currentRide?.fare && (
-              <p className="text-gray-600 mb-4">Amount: <span className="font-bold">₹{driverData.currentRide.fare}</span></p>
+              <p className="text-slate-500 mb-4">Amount: <span className="font-bold text-emerald-600">₹{driverData.currentRide.fare}</span></p>
             )}
 
             <div className="flex justify-center mb-4 min-h-[250px] items-center">
               {qrLoading ? (
-                <div className="animate-spin w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full"></div>
+                <div className="animate-spin w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full"></div>
               ) : (
                 qrData?.qrCodeImage ? (
                   <img src={`data:image/png;base64,${qrData.qrCodeImage}`} alt="UPI QR" className="w-64 h-64 object-contain" />
                 ) : <p className="text-red-500">Error Loading QR</p>
               )}
             </div>
-            <button onClick={() => { setShowQr(false); handleCompleteRide(); }} className="w-full bg-green-600 text-white py-3 rounded-xl font-bold">Payment Received</button>
+            <button onClick={() => { setShowQr(false); handleCompleteRide(); }} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-3 rounded-xl font-bold transition-colors">Payment Received</button>
           </div>
         </div>
       )}
 
       {/* --- OTP MODAL --- */}
       {showOtpModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-gray-900 border border-blue-500/50 rounded-3xl p-6 w-full max-w-sm text-center relative shadow-2xl">
-            <button onClick={() => setShowOtpModal(false)} className="absolute top-4 right-4 text-gray-500 hover:text-white">&times;</button>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white rounded-3xl p-6 w-full max-w-sm text-center relative shadow-2xl border border-orange-200">
+            <button onClick={() => setShowOtpModal(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">&times;</button>
 
-            <h3 className="text-xl font-bold text-white mb-2">Enter OTP to Start</h3>
-            <p className="text-gray-400 text-sm mb-6">Ask customer for the 4-digit code</p>
+            <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <span className="text-3xl">🔑</span>
+            </div>
+            <h3 className="text-xl font-bold text-slate-800 mb-2">Enter OTP to Start</h3>
+            <p className="text-slate-500 text-sm mb-6">Ask customer for the 4-digit code</p>
 
             <div className="flex justify-center mb-6">
               <input
                 type="tel"
                 maxLength={4}
-                className="bg-gray-800 border border-gray-600 text-white text-3xl font-bold tracking-[1rem] text-center w-full py-4 rounded-xl focus:border-blue-500 outline-none"
+                className="bg-slate-50 border-2 border-slate-200 text-slate-800 text-3xl font-bold tracking-[1rem] text-center w-full py-4 rounded-xl focus:border-orange-500 outline-none transition-colors"
                 value={inputOtp}
                 onChange={(e) => setInputOtp(e.target.value.replace(/[^0-9]/g, ''))}
                 autoFocus
@@ -616,7 +753,7 @@ const DriverPortal = ({ onBack }) => {
             <button
               onClick={handleVerifyOtp}
               disabled={loading || inputOtp.length !== 4}
-              className="w-full bg-blue-600 disabled:bg-gray-700 disabled:text-gray-500 text-white py-4 rounded-xl font-bold text-lg hover:bg-blue-500 transition-all"
+              className="w-full bg-orange-500 disabled:bg-slate-200 disabled:text-slate-400 text-white py-4 rounded-xl font-bold text-lg hover:bg-orange-600 transition-colors"
             >
               {loading ? 'Verifying...' : 'Start Trip'}
             </button>

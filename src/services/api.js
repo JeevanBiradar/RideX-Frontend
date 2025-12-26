@@ -10,18 +10,18 @@ export const checkCustomerStatus = async (mobile) => {
 };
 
 export const getAvailableVehicles = async (mobile, destination, source) => {
-  return axios.get(`${API_URL}/available-vehicles`, {
+  return axios.get(`${API_URL}/driver/available-vehicles`, {
     params: { mobileno: mobile, destination, source }
   });
 };
 
 export const registerCustomer = async (customerData) => {
-  return axios.post(`${API_URL}/registercustomer`, customerData);
+  return axios.post(`${API_URL}/auth/register/customer`, customerData);
 };
 
 export const registerDriver = async (driverData) => {
-  // Matches @PostMapping("/registerdriver")
-  return axios.post(`${API_URL}/registerdriver`, driverData);
+  // Matches AuthController
+  return axios.post(`${API_URL}/auth/register/driver`, driverData);
 };
 
 export const bookRide = async (bookingData) => {
@@ -36,8 +36,8 @@ export const checkDriverStatus = async (mobile) => {
 
 // toggle availability
 export const toggleDriverAvailability = async (mobile, isOnline) => {
-  return axios.post(`${API_URL}/updateDriverStatus`, null, {
-    params: { mobno: mobile, isOnline }
+  return axios.put(`${API_URL}/driver/status`, null, {
+    params: { mobileNo: mobile, isOnline }
   });
 }
 
@@ -66,8 +66,23 @@ export const cancelBooking = async (bookingId) => {
   });
 };
 
+// Add Interceptor to attach Token
+axios.interceptors.request.use(config => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, error => {
+  return Promise.reject(error);
+});
+
 export const verifyOtp = async (bookingId, otp) => {
   return axios.post(`${API_URL}/bookings/verify-otp`, null, {
     params: { bookingId, otp }
   });
+};
+
+export const loginUser = async (mobile, password) => {
+  return axios.post(`${API_URL}/auth/login`, { mobileNo: mobile, password });
 };
