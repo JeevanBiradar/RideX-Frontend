@@ -1,8 +1,20 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, User, MapPin, Crosshair, Navigation } from 'lucide-react';
+import { ArrowLeft, User, MapPin, Crosshair, Navigation, History, Clock } from 'lucide-react';
 
-const SearchStep = ({ setStep, mobile, customerName, formData, setFormData, handleSearch, loading, errorMsg, detectSourceLocation }) => {
+const SearchStep = ({
+    setStep,
+    mobile,
+    customerName,
+    formData,
+    setFormData,
+    handleSearch,
+    loading,
+    errorMsg,
+    detectSourceLocation,
+    lastRide,           // NEW: Last completed ride
+    onViewHistory       // NEW: Handler to view booking history
+}) => {
     return (
         <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -19,7 +31,7 @@ const SearchStep = ({ setStep, mobile, customerName, formData, setFormData, hand
                 </button>
                 <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200">
                     <User size={12} className="text-emerald-600" />
-                    <span className="text-xs text-emerald-700 font-medium">{customerName || mobile}</span>
+                    <span className="text-xs text-emerald-700 font-medium">{customerName || 'Guest'}</span>
                 </div>
             </div>
 
@@ -90,20 +102,41 @@ const SearchStep = ({ setStep, mobile, customerName, formData, setFormData, hand
                 </button>
             </form>
 
-            {/* Recent Locations Placeholder */}
+            {/* Recent Location / Last Ride */}
             <div className="mt-8 pt-6 border-t border-slate-100">
-                <p className="text-xs text-slate-400 uppercase font-bold tracking-wider mb-3">Recent</p>
-                <div className="space-y-2">
-                    <div className="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors">
-                        <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center">
-                            <MapPin size={16} className="text-slate-400" />
+                <div className="flex justify-between items-center mb-3">
+                    <p className="text-xs text-slate-400 uppercase font-bold tracking-wider">Recent</p>
+                    {onViewHistory && (
+                        <button
+                            onClick={onViewHistory}
+                            className="text-emerald-600 text-xs flex items-center gap-1 hover:text-emerald-700 font-medium"
+                        >
+                            <History size={12} /> View All
+                        </button>
+                    )}
+                </div>
+
+                {lastRide ? (
+                    <div
+                        className="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors border border-slate-100"
+                        onClick={() => setFormData({ ...formData, destination: lastRide.destination })}
+                    >
+                        <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
+                            <Clock size={16} className="text-emerald-600" />
                         </div>
-                        <div>
-                            <p className="text-sm font-medium text-slate-700">City Center Mall</p>
-                            <p className="text-xs text-slate-400">Main Street, Downtown</p>
+                        <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-slate-700 truncate">{lastRide.destination}</p>
+                            <p className="text-xs text-slate-400 truncate">From: {lastRide.source}</p>
+                        </div>
+                        <div className="text-xs text-slate-400">
+                            ₹{lastRide.fare}
                         </div>
                     </div>
-                </div>
+                ) : (
+                    <div className="text-center py-4 text-slate-400 text-sm">
+                        No recent rides
+                    </div>
+                )}
             </div>
         </motion.div>
     );

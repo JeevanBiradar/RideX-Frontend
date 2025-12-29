@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  User, Car, Power, MapPin, Crosshair, ArrowLeft, Navigation, AlertTriangle, CheckCircle, Wallet
+  User, Car, Power, MapPin, Crosshair, ArrowLeft, Navigation, AlertTriangle, CheckCircle, Wallet, AlertCircle
 } from 'lucide-react';
 import { registerDriver, checkDriverStatus, completeRide } from './services/api';
 
@@ -40,6 +40,9 @@ const DriverPortal = ({ onBack }) => {
   // OTP State
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [inputOtp, setInputOtp] = useState('');
+
+  // Field Validation Errors
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Helper for QR
   const handleShowQr = async () => {
@@ -181,7 +184,12 @@ const DriverPortal = ({ onBack }) => {
 
   // --- 3. HELPERS ---
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    // Clear field error when user starts typing
+    if (fieldErrors[name]) {
+      setFieldErrors(prev => ({ ...prev, [name]: null }));
+    }
   };
 
   // --- Helper for Respond (Accept/Reject)
@@ -237,6 +245,9 @@ const DriverPortal = ({ onBack }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
+    setFieldErrors({});  // Clear previous errors
+
     try {
       const payload = {
         ...formData,
@@ -246,15 +257,29 @@ const DriverPortal = ({ onBack }) => {
         capacity: parseInt(formData.capacity),
         pricePerKm: parseFloat(formData.pricePerKm),
         averageSpeed: parseInt(formData.averageSpeed),
-        latitude: parseFloat(formData.latitude),
-        longitude: parseFloat(formData.longitude),
+        latitude: parseFloat(formData.latitude || 0),
+        longitude: parseFloat(formData.longitude || 0),
         locationName: formData.locationName
       };
 
       await registerDriver(payload);
       setStep(4); // Success
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed.');
+      const status = err.response?.status;
+      const data = err.response?.data;
+
+      // Handle validation errors (400 Bad Request)
+      if (status === 400 && data?.data) {
+        // Map backend field names to frontend field names if needed
+        const mappedErrors = { ...data.data };
+        if (mappedErrors.licenceNo) {
+          mappedErrors.licenseNo = mappedErrors.licenceNo;
+          delete mappedErrors.licenceNo;
+        }
+        setFieldErrors(mappedErrors);
+      } else {
+        setError(data?.message || 'Registration failed.');
+      }
     } finally {
       setLoading(false);
     }
@@ -295,6 +320,24 @@ const DriverPortal = ({ onBack }) => {
           {loading ? 'Verifying...' : 'Continue'}
         </button>
       </form>
+
+      {/* Sign Up Link */}
+      <p className="text-center text-slate-400 text-sm mt-6">
+        Don't have an account?{' '}
+        <button
+          type="button"
+          onClick={() => {
+            // Pre-fill mobile number if user entered it on login page
+            if (mobile) {
+              setFormData(prev => ({ ...prev, mobileNo: mobile }));
+            }
+            setStep(3);
+          }}
+          className="text-orange-600 hover:text-orange-700 font-semibold transition-colors"
+        >
+          Sign up
+        </button>
+      </p>
     </motion.div>
   );
 
@@ -543,93 +586,168 @@ const DriverPortal = ({ onBack }) => {
   };
 
   // STEP 3: REGISTRATION
-  const renderRegistration = () => (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-100 relative h-[80vh] overflow-y-auto no-scrollbar">
-      <button onClick={() => setStep(0)} className="mb-4 text-slate-400 hover:text-slate-600 flex items-center gap-2 text-sm font-medium"><ArrowLeft size={16} /> Back to Login</button>
-
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center">
-          <User className="text-white" size={24} />
+  const renderRegistration = () => {
+    // Helper for field error display
+    const FieldError = ({ field }) => {
+      if (!fieldErrors[field]) return null;
+      return (
+        <div className="flex items-center gap-1 mt-1 text-red-500 text-xs">
+          <AlertCircle size={12} />
+          <span>{fieldErrors[field]}</span>
         </div>
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800">New Driver</h2>
-          <p className="text-slate-500 text-sm">Create your driver account</p>
-        </div>
-      </div>
+      );
+    };
 
-      <div className="space-y-4">
-        {/* Personal Details Section */}
-        <div className="flex items-center gap-2 mb-2">
-          <User size={16} className="text-orange-500" />
-          <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider">Personal Details</h3>
-        </div>
+    // Helper for input class with error styling
+    const getInputClass = (field, extraClass = '') => {
+      const hasError = fieldErrors[field];
+      const base = `input-field driver ${extraClass}`;
+      return hasError ? `${base} border-red-400 focus:border-red-500 focus:ring-red-200` : base;
+    };
 
-        <div className="grid grid-cols-2 gap-4">
-          <input name="name" placeholder="Full Name" className="col-span-2 input-field driver" onChange={handleChange} value={formData.name} />
-          <input name="age" placeholder="Age" type="number" className="input-field driver" onChange={handleChange} value={formData.age} />
-          <select name="gender" className="input-field driver" onChange={handleChange} value={formData.gender}>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-          </select>
-        </div>
+    return (
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="max-w-lg w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-100 relative h-[80vh] overflow-y-auto no-scrollbar">
+        <button onClick={() => setStep(0)} className="mb-4 text-slate-400 hover:text-slate-600 flex items-center gap-2 text-sm font-medium"><ArrowLeft size={16} /> Back to Login</button>
 
-        <div className="grid grid-cols-2 gap-4">
-          <input name="mobileNo" placeholder="Mobile Number" value={formData.mobileNo} className="input-field driver" onChange={handleChange} />
-          <input name="mail" placeholder="Email" type="email" className="input-field driver" onChange={handleChange} value={formData.mail} />
-          <input name="password" placeholder="Password" type="password" className="col-span-2 input-field driver" onChange={handleChange} value={formData.password} />
-        </div>
-
-        <input name="licenseNo" placeholder="Driving License No" className="input-field driver" onChange={handleChange} value={formData.licenseNo} />
-        <input name="upiId" placeholder="UPI ID (for payments)" className="input-field driver" onChange={handleChange} value={formData.upiId} />
-
-        {/* Vehicle Details Section */}
-        <div className="flex items-center gap-2 mt-6 mb-2">
-          <Car size={16} className="text-orange-500" />
-          <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider">Vehicle Details</h3>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <input name="vehicleName" placeholder="Vehicle Name (e.g. Swift)" className="input-field driver" onChange={handleChange} value={formData.vehicleName} />
-          <input name="model" placeholder="Model Year" className="input-field driver" onChange={handleChange} value={formData.model} />
-          <input name="vehicleNo" placeholder="Plate No (e.g. KA-01-AB-1234)" className="input-field driver" onChange={handleChange} value={formData.vehicleNo} />
-          <select name="type" className="input-field driver" onChange={handleChange} value={formData.type}>
-            <option value="Sedan">Sedan</option>
-            <option value="SUV">SUV</option>
-            <option value="Hatchback">Hatchback</option>
-            <option value="Auto">Auto</option>
-          </select>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-          <input name="capacity" placeholder="Seats" type="number" className="input-field driver" onChange={handleChange} value={formData.capacity} />
-          <input name="pricePerKm" placeholder="₹/km" type="number" className="input-field driver" onChange={handleChange} value={formData.pricePerKm} />
-          <input name="averageSpeed" placeholder="Avg Speed" type="number" className="input-field driver" onChange={handleChange} value={formData.averageSpeed} />
-        </div>
-
-        {/* Location Section */}
-        <div className="bg-orange-50 p-4 rounded-xl border border-orange-200 mt-4">
-          <div className="flex justify-between items-center mb-3">
-            <span className="text-sm text-orange-700 font-medium flex items-center gap-2">
-              <MapPin size={14} /> Base Location
-            </span>
-            <button type="button" onClick={detectLocation} className="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1 font-medium">
-              <Crosshair size={12} /> Detect Me
-            </button>
+        {/* Header */}
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center">
+            <User className="text-white" size={24} />
           </div>
-          <input name="locationName" placeholder="City or Area (e.g. Indiranagar)" className="input-field driver w-full bg-white" value={formData.locationName} onChange={handleChange} />
+          <div>
+            <h2 className="text-2xl font-bold text-slate-800">New Driver</h2>
+            <p className="text-slate-500 text-sm">Create your driver account</p>
+          </div>
         </div>
 
-        {/* Error */}
-        {error && <p className="text-red-500 text-sm text-center bg-red-50 p-3 rounded-xl">{error}</p>}
+        {/* Show general error banner if there are validation errors */}
+        {Object.keys(fieldErrors).length > 0 && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-start gap-2">
+            <AlertCircle size={16} className="shrink-0 mt-0.5" />
+            <span>Please fix the highlighted errors below to continue.</span>
+          </div>
+        )}
 
-        {/* Submit Button */}
-        <button onClick={handleSubmit} disabled={loading} className="btn-primary driver mt-4">
-          {loading ? 'Submitting...' : 'Submit Registration'}
-        </button>
-      </div>
-    </motion.div>
-  );
+        <div className="space-y-4">
+          {/* Personal Details Section */}
+          <div className="flex items-center gap-2 mb-2">
+            <User size={16} className="text-orange-500" />
+            <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider">Personal Details</h3>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2">
+              <input name="name" placeholder="Full Name" className={getInputClass('name')} onChange={handleChange} value={formData.name} />
+              <FieldError field="name" />
+            </div>
+            <div>
+              <input name="age" placeholder="Age" type="number" className={getInputClass('age')} onChange={handleChange} value={formData.age} />
+              <FieldError field="age" />
+            </div>
+            <div>
+              <select name="gender" className={getInputClass('gender')} onChange={handleChange} value={formData.gender}>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+              <FieldError field="gender" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <input name="mobileNo" placeholder="Mobile Number" value={formData.mobileNo} className={getInputClass('mobileNo')} onChange={handleChange} />
+              <FieldError field="mobileNo" />
+            </div>
+            <div>
+              <input name="mail" placeholder="Email" type="email" className={getInputClass('mail')} onChange={handleChange} value={formData.mail} />
+              <FieldError field="mail" />
+            </div>
+            <div className="col-span-2">
+              <input name="password" placeholder="Password (min 6 characters)" type="password" className={getInputClass('password')} onChange={handleChange} value={formData.password} />
+              <FieldError field="password" />
+            </div>
+          </div>
+
+          <div>
+            <input name="licenseNo" placeholder="Driving License No" className={getInputClass('licenseNo')} onChange={handleChange} value={formData.licenseNo} />
+            <FieldError field="licenseNo" />
+          </div>
+          <div>
+            <input name="upiId" placeholder="UPI ID (e.g. name@upi)" className={getInputClass('upiId')} onChange={handleChange} value={formData.upiId} />
+            <FieldError field="upiId" />
+          </div>
+
+          {/* Vehicle Details Section */}
+          <div className="flex items-center gap-2 mt-6 mb-2">
+            <Car size={16} className="text-orange-500" />
+            <h3 className="text-sm font-bold text-orange-600 uppercase tracking-wider">Vehicle Details</h3>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <input name="vehicleName" placeholder="Vehicle Name (e.g. Swift)" className={getInputClass('vehicleName')} onChange={handleChange} value={formData.vehicleName} />
+              <FieldError field="vehicleName" />
+            </div>
+            <div>
+              <input name="model" placeholder="Model Year" className={getInputClass('model')} onChange={handleChange} value={formData.model} />
+              <FieldError field="model" />
+            </div>
+            <div>
+              <input name="vehicleNo" placeholder="Plate No (KA-01-AB-1234)" className={getInputClass('vehicleNo')} onChange={handleChange} value={formData.vehicleNo} />
+              <FieldError field="vehicleNo" />
+            </div>
+            <div>
+              <select name="type" className={getInputClass('type')} onChange={handleChange} value={formData.type}>
+                <option value="Sedan">Sedan</option>
+                <option value="SUV">SUV</option>
+                <option value="Hatchback">Hatchback</option>
+                <option value="Auto">Auto</option>
+              </select>
+              <FieldError field="type" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <input name="capacity" placeholder="Seats" type="number" className={getInputClass('capacity')} onChange={handleChange} value={formData.capacity} />
+              <FieldError field="capacity" />
+            </div>
+            <div>
+              <input name="pricePerKm" placeholder="₹/km" type="number" className={getInputClass('pricePerKm')} onChange={handleChange} value={formData.pricePerKm} />
+              <FieldError field="pricePerKm" />
+            </div>
+            <div>
+              <input name="averageSpeed" placeholder="Avg Speed" type="number" className={getInputClass('averageSpeed')} onChange={handleChange} value={formData.averageSpeed} />
+              <FieldError field="averageSpeed" />
+            </div>
+          </div>
+
+          {/* Location Section */}
+          <div className="bg-orange-50 p-4 rounded-xl border border-orange-200 mt-4">
+            <div className="flex justify-between items-center mb-3">
+              <span className="text-sm text-orange-700 font-medium flex items-center gap-2">
+                <MapPin size={14} /> Base Location
+              </span>
+              <button type="button" onClick={detectLocation} className="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1 font-medium">
+                <Crosshair size={12} /> Detect Me
+              </button>
+            </div>
+            <input name="locationName" placeholder="City or Area (e.g. Indiranagar)" className={getInputClass('locationName', 'w-full bg-white')} value={formData.locationName} onChange={handleChange} />
+            <FieldError field="locationName" />
+          </div>
+
+          {/* General Error */}
+          {error && <p className="text-red-500 text-sm text-center bg-red-50 p-3 rounded-xl">{error}</p>}
+
+          {/* Submit Button */}
+          <button onClick={handleSubmit} disabled={loading} className="btn-primary driver mt-4">
+            {loading ? 'Submitting...' : 'Submit Registration'}
+          </button>
+        </div>
+      </motion.div>
+    );
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative z-20">

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { getAvailableVehicles, bookRide, registerCustomer, checkCustomerStatus } from './services/api';
+import { getAvailableVehicles, bookRide, registerCustomer, checkCustomerStatus, getCustomerBookingHistory } from './services/api';
 import LoginStep from './components/LoginStep';
 import SearchStep from './components/SearchStep';
 import VehicleGrid from './components/VehicleGrid';
 import SuccessStep from './components/SuccessStep';
 import TrackingStep from './components/TrackingStep';
 import RegistrationStep from './components/RegistrationStep';
+import BookingHistoryStep from './components/BookingHistoryStep';
 import AlertModal from './components/AlertModal';
 
 const STEPS = {
@@ -14,7 +15,8 @@ const STEPS = {
   VEHICLES: 2,
   SUCCESS: 3,
   TRACKING: 4,
-  REGISTER: 5
+  REGISTER: 5,
+  HISTORY: 6
 };
 
 const RideBooking = ({ onBack }) => {
@@ -29,7 +31,7 @@ const RideBooking = ({ onBack }) => {
 
   // Registration Data
   const [regData, setRegData] = useState({
-    name: '', age: '', gender: 'Male', email: '',
+    name: '', age: '', gender: 'Male', email: '', mobileNo: '',
     latitude: '', longitude: '', locationName: '', password: ''
   });
 
@@ -41,7 +43,13 @@ const RideBooking = ({ onBack }) => {
   const [fetchedCustomerId, setFetchedCustomerId] = useState(null);
 
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [bookingDetails, setBookingDetails] = useState(null);
+
+  // Booking History State
+  const [bookingHistory, setBookingHistory] = useState([]);
+  const [lastRide, setLastRide] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   // Modal State
   const [modal, setModal] = useState({
@@ -181,6 +189,19 @@ const RideBooking = ({ onBack }) => {
         setFormData(prev => ({ ...prev, source: data.currentLocation }));
       }
 
+      // Fetch last ride for "Recent" section
+      try {
+        const historyRes = await getCustomerBookingHistory(mobile);
+        const history = historyRes.data.data || [];
+        if (history.length > 0) {
+          // Find the most recent completed ride
+          const completedRide = history.find(b => b.status === 'COMPLETED');
+          setLastRide(completedRide || history[0]);
+        }
+      } catch (histErr) {
+        console.log('Could not fetch history:', histErr);
+      }
+
       setStep(STEPS.SEARCH);
 
     } catch (err) {
@@ -262,13 +283,14 @@ const RideBooking = ({ onBack }) => {
     e.preventDefault();
     setLoading(true);
     setErrorMsg('');
+    setFieldErrors({});  // Clear previous errors
 
     try {
       await registerCustomer({
         name: regData.name,
         age: parseInt(regData.age),
         gender: regData.gender,
-        mobileNo: parseInt(mobile),
+        mobileNo: parseInt(regData.mobileNo),
         email: regData.email,
         password: regData.password,
         latitude: parseFloat(regData.latitude || 0),
@@ -276,10 +298,31 @@ const RideBooking = ({ onBack }) => {
         locationName: regData.locationName
       });
 
+      // Set customer name from registration data
+      setCustomerName(regData.name);
+
+      // Pre-fill source location with user's registered location
+      if (regData.locationName) {
+        setFormData(prev => ({ ...prev, source: regData.locationName }));
+      }
+
+      // Also set mobile for future API calls
+      setMobile(regData.mobileNo);
+
       setStep(STEPS.SEARCH);
     } catch (err) {
       console.error(err);
-      setErrorMsg('Registration failed. Please check your details.');
+      const status = err.response?.status;
+      const data = err.response?.data;
+
+      // Handle validation errors (400 Bad Request)
+      if (status === 400 && data?.data) {
+        // data.data contains field-specific errors like { name: "...", age: "..." }
+        setFieldErrors(data.data);
+      } else {
+        // Generic error message
+        setErrorMsg(data?.message || 'Registration failed. Please check your details.');
+      }
     } finally {
       setLoading(false);
     }
@@ -321,6 +364,13 @@ const RideBooking = ({ onBack }) => {
           handleCheckStatus={handleCheckStatus}
           loading={loading}
           errorMsg={errorMsg}
+          onSignUp={() => {
+            // Pre-fill mobile in regData if user entered it on login page
+            if (mobile) {
+              setRegData(prev => ({ ...prev, mobileNo: mobile }));
+            }
+            setStep(STEPS.REGISTER);
+          }}
         />
       )}
       {step === STEPS.SEARCH && (
@@ -334,6 +384,25 @@ const RideBooking = ({ onBack }) => {
           loading={loading}
           errorMsg={errorMsg}
           detectSourceLocation={detectSourceLocation}
+          lastRide={lastRide}
+          onViewHistory={async () => {
+            setHistoryLoading(true);
+            setStep(STEPS.HISTORY);
+            try {
+              const res = await getCustomerBookingHistory(mobile);
+              const history = res.data.data || [];
+              setBookingHistory(history);
+              // Set last ride for quick access
+              if (history.length > 0) {
+                setLastRide(history[0]);
+              }
+            } catch (err) {
+              console.error('Failed to load history:', err);
+              setBookingHistory([]);
+            } finally {
+              setHistoryLoading(false);
+            }
+          }}
         />
       )}
       {step === STEPS.VEHICLES && (
@@ -366,13 +435,21 @@ const RideBooking = ({ onBack }) => {
       )}
       {step === STEPS.REGISTER && (
         <RegistrationStep
-          mobile={mobile}
           regData={regData}
           setRegData={setRegData}
           handleRegister={handleRegister}
           detectLocation={detectLocation}
           loading={loading}
           onBack={() => setStep(STEPS.LOGIN)}
+          fieldErrors={fieldErrors}
+          setFieldErrors={setFieldErrors}
+        />
+      )}
+      {step === STEPS.HISTORY && (
+        <BookingHistoryStep
+          bookings={bookingHistory}
+          loading={historyLoading}
+          onBack={() => setStep(STEPS.SEARCH)}
         />
       )}
 

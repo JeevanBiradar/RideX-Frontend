@@ -2,11 +2,15 @@ import axios from 'axios';
 
 const API_URL = 'http://localhost:8080';
 
+// const API_URL = 'https://ridex.up.railway.app';
+
+
+
 export const checkCustomerStatus = async (mobile) => {
   // Matches the Controller logic
   return axios.get(`${API_URL}/bookings/customer/status`, {
     params: { mobileNo: mobile }
-  });
+});
 };
 
 export const getAvailableVehicles = async (mobile, destination, source) => {
@@ -85,4 +89,11 @@ export const verifyOtp = async (bookingId, otp) => {
 
 export const loginUser = async (mobile, password) => {
   return axios.post(`${API_URL}/auth/login`, { mobileNo: mobile, password });
+};
+
+// Get customer booking history
+export const getCustomerBookingHistory = async (mobileNo) => {
+  return axios.get(`${API_URL}/bookings/history/customer`, {
+    params: { mobileNo }
+  });
 };

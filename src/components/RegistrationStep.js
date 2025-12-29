@@ -1,19 +1,58 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Crosshair, User, Mail, Lock, MapPin, ArrowLeft } from 'lucide-react';
+import { Crosshair, User, Mail, Lock, MapPin, ArrowLeft, AlertCircle, Smartphone } from 'lucide-react';
 
-const RegistrationStep = ({ mobile, regData, setRegData, handleRegister, detectLocation, loading, onBack, isDriver = false }) => {
+const RegistrationStep = ({
+    regData,
+    setRegData,
+    handleRegister,
+    detectLocation,
+    loading,
+    onBack,
+    isDriver = false,
+    fieldErrors = {},
+    setFieldErrors
+}) => {
 
     const theme = isDriver ? {
         accent: 'text-orange-600',
         accentBg: 'bg-orange-50',
         accentBorder: 'border-orange-200',
-        btnClass: 'driver'
+        btnClass: 'driver',
+        errorBorder: 'border-red-400 focus:border-red-500 focus:ring-red-200'
     } : {
         accent: 'text-emerald-600',
         accentBg: 'bg-emerald-50',
         accentBorder: 'border-emerald-200',
-        btnClass: ''
+        btnClass: '',
+        errorBorder: 'border-red-400 focus:border-red-500 focus:ring-red-200'
+    };
+
+    // Helper to get input class with error styling
+    const getInputClass = (fieldName) => {
+        const hasError = fieldErrors[fieldName];
+        const baseClass = `input-field ${theme.btnClass}`;
+        return hasError ? `${baseClass} ${theme.errorBorder}` : baseClass;
+    };
+
+    // Helper to clear error when user types
+    const handleChange = (fieldName, value) => {
+        setRegData({ ...regData, [fieldName]: value });
+        // Clear error for this field when user starts typing
+        if (fieldErrors[fieldName] && setFieldErrors) {
+            setFieldErrors(prev => ({ ...prev, [fieldName]: null }));
+        }
+    };
+
+    // Error message component
+    const FieldError = ({ field }) => {
+        if (!fieldErrors[field]) return null;
+        return (
+            <div className="flex items-center gap-1 mt-1 text-red-500 text-xs">
+                <AlertCircle size={12} />
+                <span>{fieldErrors[field]}</span>
+            </div>
+        );
     };
 
     return (
@@ -36,71 +75,103 @@ const RegistrationStep = ({ mobile, regData, setRegData, handleRegister, detectL
                 </div>
                 <div>
                     <h2 className="text-2xl font-bold text-slate-800">Create Account</h2>
-                    <p className="text-slate-500 text-sm">
-                        Registering: <span className={`${theme.accent} font-semibold`}>{mobile}</span>
-                    </p>
+                    <p className="text-slate-500 text-sm">Fill in your details to get started</p>
                 </div>
             </div>
 
+            {/* Show general error if any */}
+            {Object.keys(fieldErrors).length > 0 && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-start gap-2">
+                    <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                    <span>Please fix the errors below to continue.</span>
+                </div>
+            )}
+
             <form onSubmit={handleRegister} className="space-y-4">
+                {/* Mobile Number - NEW */}
+                <div>
+                    <div className="relative">
+                        <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                        <input
+                            type="number"
+                            placeholder="Mobile Number (10 digits)"
+                            className={`${getInputClass('mobileNo')} pl-12`}
+                            value={regData.mobileNo || ''}
+                            onChange={e => handleChange('mobileNo', e.target.value)}
+                        />
+                    </div>
+                    <FieldError field="mobileNo" />
+                </div>
+
                 {/* Name */}
-                <div className="relative">
-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Full Name"
-                        required
-                        className={`input-field ${theme.btnClass} pl-12`}
-                        value={regData.name}
-                        onChange={e => setRegData({ ...regData, name: e.target.value })}
-                    />
+                <div>
+                    <div className="relative">
+                        <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                        <input
+                            type="text"
+                            placeholder="Full Name"
+                            className={`${getInputClass('name')} pl-12`}
+                            value={regData.name}
+                            onChange={e => handleChange('name', e.target.value)}
+                        />
+                    </div>
+                    <FieldError field="name" />
                 </div>
 
                 {/* Age & Gender */}
                 <div className="flex gap-4">
-                    <input
-                        type="number"
-                        placeholder="Age"
-                        required
-                        className={`input-field ${theme.btnClass} w-1/3`}
-                        value={regData.age}
-                        onChange={e => setRegData({ ...regData, age: e.target.value })}
-                    />
-                    <select
-                        className={`input-field ${theme.btnClass} w-2/3`}
-                        value={regData.gender}
-                        onChange={e => setRegData({ ...regData, gender: e.target.value })}
-                    >
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                        <option value="Other">Other</option>
-                    </select>
+                    <div className="w-1/3">
+                        <input
+                            type="number"
+                            placeholder="Age"
+                            className={getInputClass('age')}
+                            value={regData.age}
+                            onChange={e => handleChange('age', e.target.value)}
+                        />
+                        <FieldError field="age" />
+                    </div>
+                    <div className="w-2/3">
+                        <select
+                            className={getInputClass('gender')}
+                            value={regData.gender}
+                            onChange={e => handleChange('gender', e.target.value)}
+                        >
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        <FieldError field="gender" />
+                    </div>
                 </div>
 
                 {/* Email */}
-                <div className="relative">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                    <input
-                        type="email"
-                        placeholder="Email Address"
-                        required
-                        className={`input-field ${theme.btnClass} pl-12`}
-                        value={regData.email}
-                        onChange={e => setRegData({ ...regData, email: e.target.value })}
-                    />
+                <div>
+                    <div className="relative">
+                        <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                        <input
+                            type="email"
+                            placeholder="Email Address"
+                            className={`${getInputClass('email')} pl-12`}
+                            value={regData.email}
+                            onChange={e => handleChange('email', e.target.value)}
+                        />
+                    </div>
+                    <FieldError field="email" />
                 </div>
 
                 {/* Password */}
-                <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                    <input
-                        type="password"
-                        placeholder="Create Password"
-                        required
-                        className={`input-field ${theme.btnClass} pl-12`}
-                        value={regData.password}
-                        onChange={e => setRegData({ ...regData, password: e.target.value })}
-                    />
+                <div>
+                    <div className="relative">
+                        <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                        <input
+                            type="password"
+                            placeholder="Create Password (min 6 characters)"
+                            className={`${getInputClass('password')} pl-12`}
+                            value={regData.password}
+                            onChange={e => handleChange('password', e.target.value)}
+                        />
+                    </div>
+                    <FieldError field="password" />
                 </div>
 
                 {/* Location */}
@@ -121,11 +192,11 @@ const RegistrationStep = ({ mobile, regData, setRegData, handleRegister, detectL
                     <input
                         type="text"
                         placeholder="City or Area (e.g. Indiranagar)"
-                        required
-                        className={`input-field ${theme.btnClass} w-full bg-white`}
+                        className={`${getInputClass('locationName')} w-full bg-white`}
                         value={regData.locationName}
-                        onChange={e => setRegData({ ...regData, locationName: e.target.value })}
+                        onChange={e => handleChange('locationName', e.target.value)}
                     />
+                    <FieldError field="locationName" />
                 </div>
 
                 {/* Submit */}

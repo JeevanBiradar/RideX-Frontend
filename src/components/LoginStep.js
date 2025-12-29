@@ -2,7 +2,18 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Smartphone, Lock, MapPin, Car } from 'lucide-react';
 
-const LoginStep = ({ onBack, mobile, setMobile, password, setPassword, handleCheckStatus, loading, errorMsg, isDriver = false }) => {
+const LoginStep = ({
+    onBack,
+    mobile,
+    setMobile,
+    password,
+    setPassword,
+    handleCheckStatus,
+    loading,
+    errorMsg,
+    isDriver = false,
+    onSignUp  // NEW: Handler for navigating to registration
+}) => {
 
     // Theme colors based on user type
     const theme = isDriver ? {
@@ -10,6 +21,7 @@ const LoginStep = ({ onBack, mobile, setMobile, password, setPassword, handleChe
         iconColor: 'text-orange-600',
         gradient: 'from-orange-500 to-orange-600',
         accent: 'text-orange-600',
+        hoverAccent: 'hover:text-orange-700',
         inputClass: 'driver',
         btnClass: 'driver'
     } : {
@@ -17,6 +29,7 @@ const LoginStep = ({ onBack, mobile, setMobile, password, setPassword, handleChe
         iconColor: 'text-emerald-600',
         gradient: 'from-emerald-500 to-emerald-600',
         accent: 'text-emerald-600',
+        hoverAccent: 'hover:text-emerald-700',
         inputClass: '',
         btnClass: ''
     };
@@ -102,12 +115,20 @@ const LoginStep = ({ onBack, mobile, setMobile, password, setPassword, handleChe
                 </button>
             </form>
 
-            {/* Footer */}
-            <p className="text-center text-slate-400 text-xs mt-6">
-                Don't have an account? <span className={`${theme.accent} font-medium cursor-pointer`}>Sign up</span>
+            {/* Footer - Sign Up Link */}
+            <p className="text-center text-slate-400 text-sm mt-6">
+                Don't have an account?{' '}
+                <button
+                    type="button"
+                    onClick={onSignUp}
+                    className={`${theme.accent} ${theme.hoverAccent} font-semibold transition-colors`}
+                >
+                    Sign up
+                </button>
             </p>
         </motion.div>
     );
 };
 
 export default LoginStep;
+
