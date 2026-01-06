@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { getAvailableVehicles, bookRide, registerCustomer, checkCustomerStatus, getCustomerBookingHistory } from './services/api';
+import React, { useState, useEffect, useCallback } from 'react';
+import { getAvailableVehicles, bookRide, registerCustomer, checkCustomerStatus, getCustomerBookingHistory, getCityFromCoordinates } from './services/api';
+import CustomerProfile from './components/CustomerProfile';
 import LoginStep from './components/LoginStep';
 import SearchStep from './components/SearchStep';
 import VehicleGrid from './components/VehicleGrid';
@@ -16,7 +17,9 @@ const STEPS = {
   SUCCESS: 3,
   TRACKING: 4,
   REGISTER: 5,
-  HISTORY: 6
+  REGISTER: 5,
+  HISTORY: 6,
+  PROFILE: 7
 };
 
 const RideBooking = ({ onBack }) => {
@@ -45,6 +48,7 @@ const RideBooking = ({ onBack }) => {
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [bookingDetails, setBookingDetails] = useState(null);
+  const [customerProfileData, setCustomerProfileData] = useState(null); // Full customer object
 
   // Booking History State
   const [bookingHistory, setBookingHistory] = useState([]);
@@ -66,6 +70,81 @@ const RideBooking = ({ onBack }) => {
     setModal({ open: true, type, title, message, onConfirm, confirmText });
   };
 
+  // ============ TRACKING POLLING (runs in parent to avoid stale closures) ============
+  const [isPolling, setIsPolling] = useState(false);
+
+  // Refresh booking data - used by both polling and manual refresh
+  const refreshBooking = useCallback(async () => {
+    if (!mobile || !activeBooking) return;
+
+    try {
+      const res = await checkCustomerStatus(mobile);
+      const data = res.data?.data;
+
+      if (data?.activeBooking) {
+        setActiveBooking(data.activeBooking);
+      } else {
+        // No active booking - ride ended
+        setActiveBooking(null);
+        setStep(STEPS.SEARCH);
+        showModal('info', 'Ride Ended', 'Your ride has been completed.');
+      }
+    } catch (err) {
+      console.error('Refresh error:', err);
+    }
+  }, [mobile, activeBooking]);
+
+  // Polling effect - runs when on TRACKING step
+  useEffect(() => {
+    // Only poll when on TRACKING step and we have an active booking
+    if (step !== STEPS.TRACKING || !activeBooking || !mobile) {
+      setIsPolling(false);
+      return;
+    }
+
+    // Only poll for active statuses
+    const status = activeBooking.status;
+    const shouldPoll = status === 'PENDING_APPROVAL' || status === 'CONFIRMED' || status === 'IN_TRIP';
+
+    if (!shouldPoll) {
+      setIsPolling(false);
+      return;
+    }
+
+    setIsPolling(true);
+
+    const poll = async () => {
+      try {
+        const res = await checkCustomerStatus(mobile);
+        const data = res.data?.data;
+
+        if (data?.activeBooking) {
+          // Update state directly - this will cause re-render with new data
+          setActiveBooking(data.activeBooking);
+        } else {
+          // Ride ended
+          setActiveBooking(null);
+          setStep(STEPS.SEARCH);
+          showModal('info', 'Ride Ended', 'Your ride has been completed.');
+        }
+      } catch (err) {
+        console.error('Polling error:', err);
+      }
+    };
+
+    // Poll immediately, then every 5 seconds
+    poll();
+    const intervalId = setInterval(poll, 5000);
+
+    return () => {
+      clearInterval(intervalId);
+      setIsPolling(false);
+    };
+    
+  }, [step, activeBooking?.status, mobile]);
+  // ============ END TRACKING POLLING ============
+
+
   // --- HELPER: Auto-Detect Location ---
   const detectLocation = () => {
     if (navigator.geolocation) {
@@ -74,18 +153,17 @@ const RideBooking = ({ onBack }) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         try {
-          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-          const data = await response.json();
-          const address = data.address;
-          const detectedName = address.city || address.town || address.village || address.suburb || "Unknown Location";
+          const response = await getCityFromCoordinates(lat, lng);
+          const city = response.data.data;
           setRegData(prev => ({
             ...prev,
             latitude: lat,
             longitude: lng,
-            locationName: detectedName
+            locationName: city || "Location Detected"
           }));
         } catch (e) {
-          showModal('error', 'Location Failed', "Could not detect address. Coordinates saved.");
+          // Fallback: Backend will still convert lat/lng during registration
+          showModal('warning', 'Location Detected', "Coordinates saved. Backend will resolve city.");
           setRegData(prev => ({ ...prev, latitude: lat, longitude: lng, locationName: "" }));
         }
       }, () => {
@@ -110,23 +188,19 @@ const RideBooking = ({ onBack }) => {
         const lng = position.coords.longitude;
 
         try {
-          const response = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
-          );
-
-          const data = await response.json();
-          const address = data.address;
-          const detectedName = address.city || address.town || address.village || address.suburb || "Unknown Location";
+          // Use backend API instead of calling Nominatim directly
+          const response = await getCityFromCoordinates(lat, lng);
+          const city = response.data.data;
 
           setFormData(prev => ({
             ...prev,
-            source: detectedName
+            source: city || "Current Location"
           }));
 
         } catch (error) {
           console.error("Reverse Geocoding Failed:", error);
           setFormData(prev => ({ ...prev, source: "" }));
-          showModal('warning', 'City Not Found', "Found coordinates, but could not find city name. Please type manually.");
+          showModal('warning', 'City Not Found', "Could not detect city name. Please type manually.");
         }
       },
       (error) => {
@@ -163,6 +237,7 @@ const RideBooking = ({ onBack }) => {
       const data = response.data.data;
 
       if (data.name) setCustomerName(data.name);
+      setCustomerProfileData(data); // Store full profile data
 
       // 3. Check Active Booking
       if (data.activeBooking) {
@@ -373,6 +448,21 @@ const RideBooking = ({ onBack }) => {
           }}
         />
       )}
+      {step === STEPS.PROFILE && (
+        <CustomerProfile
+          customerData={customerProfileData}
+          mobile={mobile}
+          onBack={() => setStep(STEPS.SEARCH)}
+          onUpdate={async () => {
+            // Refresh profile data after update
+            try {
+              const res = await checkCustomerStatus(mobile);
+              setCustomerProfileData(res.data.data);
+              setCustomerName(res.data.data.name); // update name if changed
+            } catch (e) { console.error(e); }
+          }}
+        />
+      )}
       {step === STEPS.SEARCH && (
         <SearchStep
           setStep={setStep}
@@ -385,6 +475,7 @@ const RideBooking = ({ onBack }) => {
           errorMsg={errorMsg}
           detectSourceLocation={detectSourceLocation}
           lastRide={lastRide}
+          onProfileClick={() => setStep(STEPS.PROFILE)}
           onViewHistory={async () => {
             setHistoryLoading(true);
             setStep(STEPS.HISTORY);
@@ -415,6 +506,7 @@ const RideBooking = ({ onBack }) => {
           handleBook={handleBook}
           tripDistance={tripDistance}
           formatTime={formatTime}
+          loading={loading}
         />
       )}
       {step === STEPS.SUCCESS && (
@@ -431,6 +523,8 @@ const RideBooking = ({ onBack }) => {
           activeBooking={activeBooking}
           setStep={setStep}
           setActiveBooking={setActiveBooking}
+          isPolling={isPolling}
+          onRefresh={refreshBooking}
         />
       )}
       {step === STEPS.REGISTER && (

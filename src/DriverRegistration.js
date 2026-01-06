@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   User, Car, Power, MapPin, Crosshair, ArrowLeft, Navigation, AlertTriangle, CheckCircle, Wallet, AlertCircle
@@ -44,6 +44,55 @@ const DriverPortal = ({ onBack }) => {
   // Field Validation Errors
   const [fieldErrors, setFieldErrors] = useState({});
 
+  // ============ REAL-TIME POLLING (runs in parent to avoid stale closures) ============
+  const [isPolling, setIsPolling] = useState(false);
+
+  useEffect(() => {
+    // Only poll when on Dashboard (step 1) and logged in
+    if (step !== 1 || !mobile) {
+      setIsPolling(false);
+      return;
+    }
+
+    // Poll when driver is online OR has an active ride
+    const hasActiveRide = driverData?.currentRide != null;
+    const shouldPoll = isOnline || hasActiveRide;
+
+    if (!shouldPoll) {
+      setIsPolling(false);
+      return;
+    }
+
+    setIsPolling(true);
+
+    const poll = async () => {
+      try {
+        const res = await checkDriverStatus(mobile);
+        const data = res.data?.data;
+
+        if (data) {
+          // Only update driver data (ride info, earnings, etc.)
+          // DON'T update isOnline - that should only change on manual toggle
+          setDriverData(data);
+        }
+      } catch (err) {
+        console.error('Driver polling error:', err);
+      }
+    };
+
+    // Poll immediately, then every 5 seconds
+    poll();
+    const intervalId = setInterval(poll, 5000);
+
+    return () => {
+      clearInterval(intervalId);
+      setIsPolling(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, mobile, isOnline, driverData?.currentRide?.status]);
+  // ============ END POLLING ============
+
+
   // Helper for QR
   const handleShowQr = async () => {
     if (!driverData?.currentRide) return;
@@ -85,7 +134,6 @@ const DriverPortal = ({ onBack }) => {
     }
   };
 
-  // --- 1. HANDLE COMPLETE RIDE ---
   // --- 1. HANDLE COMPLETE RIDE ---
   // Trigger Confirmation Modal
   const handleCompleteRide = () => {
@@ -218,18 +266,19 @@ const DriverPortal = ({ onBack }) => {
           const lat = position.coords.latitude;
           const lng = position.coords.longitude;
           try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-            const data = await res.json();
-            const address = data.address;
-            const placeName = address.city || address.town || address.village || address.suburb || "Unknown";
+            // Use backend API instead of calling Nominatim directly
+            const { getCityFromCoordinates } = require('./services/api');
+            const response = await getCityFromCoordinates(lat, lng);
+            const city = response.data.data;
 
             setFormData(prev => ({
               ...prev,
               latitude: lat,
               longitude: lng,
-              locationName: placeName
+              locationName: city || "Location Detected"
             }));
           } catch (e) {
+            // Fallback: Backend will still convert lat/lng during registration
             setFormData(prev => ({ ...prev, latitude: lat, longitude: lng, locationName: "Coordinates Found" }));
           }
         },
@@ -240,6 +289,7 @@ const DriverPortal = ({ onBack }) => {
       );
     }
   };
+
 
   // --- 4. SUBMIT REGISTRATION ---
   const handleSubmit = async (e) => {
@@ -367,6 +417,13 @@ const DriverPortal = ({ onBack }) => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {/* LIVE Polling Indicator */}
+            {isPolling && (
+              <div className="flex items-center gap-1 px-2 py-0.5 bg-emerald-500/10 rounded-full mr-1">
+                <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                <span className="text-[10px] font-medium text-emerald-600">LIVE</span>
+              </div>
+            )}
             {/* Show different status based on ride state */}
             {ride ? (
               <>
@@ -574,7 +631,7 @@ const DriverPortal = ({ onBack }) => {
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-white p-5 rounded-2xl shadow-lg border border-slate-100 text-center">
             <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Today's Earnings</p>
-            <p className="text-2xl font-bold text-slate-800">₹{driverData?.earnings || 0}</p>
+            <p className="text-2xl font-bold text-slate-800">₹{(driverData?.earnings || 0).toFixed(2)}</p>
           </div>
           <div className="bg-white p-5 rounded-2xl shadow-lg border border-slate-100 text-center">
             <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Rides Completed</p>

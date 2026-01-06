@@ -13,7 +13,8 @@ const SearchStep = ({
     errorMsg,
     detectSourceLocation,
     lastRide,           // NEW: Last completed ride
-    onViewHistory       // NEW: Handler to view booking history
+    onViewHistory,       // NEW: Handler to view booking history
+    onProfileClick
 }) => {
     return (
         <motion.div
@@ -29,10 +30,13 @@ const SearchStep = ({
                 >
                     <ArrowLeft size={16} /> Back
                 </button>
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200">
+                <button
+                    onClick={onProfileClick}
+                    className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                >
                     <User size={12} className="text-emerald-600" />
                     <span className="text-xs text-emerald-700 font-medium">{customerName || 'Guest'}</span>
-                </div>
+                </button>
             </div>
 
             {/* Title */}

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Phone, ShieldCheck, RefreshCw, MapPin, Navigation } from 'lucide-react';
-import { checkCustomerStatus } from '../services/api';
+import { User, Phone, ShieldCheck, RefreshCw, MapPin, Navigation, Radio } from 'lucide-react';
+import { cancelBooking } from '../services/api';
 import AlertModal from './AlertModal';
 
-const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
+// TrackingStep - Just displays the booking data it receives as props
+// Polling is handled by the parent (RideBooking) to avoid stale closure issues
+const TrackingStep = ({ activeBooking, setStep, setActiveBooking, isPolling, onRefresh }) => {
     const [refreshing, setRefreshing] = useState(false);
 
     // Modal State
@@ -27,17 +29,9 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
     const handleRefresh = async () => {
         setRefreshing(true);
         try {
-            const res = await checkCustomerStatus(activeBooking.customermobileno);
-            if (res.data.data.activeBooking) {
-                setActiveBooking(res.data.data.activeBooking);
-            } else {
-                showModal('info', 'Ride Ended', 'The ride has been completed.', () => {
-                    setStep(1);
-                    setActiveBooking(null);
-                }, 'Go to Search');
+            if (onRefresh) {
+                await onRefresh();
             }
-        } catch (err) {
-            console.error(err);
         } finally {
             setRefreshing(false);
         }
@@ -56,7 +50,6 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
 
     const confirmCancel = async () => {
         try {
-            const { cancelBooking } = require('../services/api');
             const res = await cancelBooking(activeBooking.bookingId || activeBooking.id);
             showModal('success', 'Cancelled', res.data.data, () => {
                 setStep(1);
@@ -74,10 +67,11 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
         if (s === 'CONFIRMED') return { text: 'Driver Coming', color: 'bg-emerald-500' };
         if (s === 'IN_TRIP') return { text: 'On Trip', color: 'bg-blue-500' };
         if (s === 'COMPLETED') return { text: 'Ride Ended', color: 'bg-slate-500' };
+        if (s === 'CANCELLED' || s === 'REJECTED') return { text: 'Cancelled', color: 'bg-red-500' };
         return { text: s || 'Active', color: 'bg-emerald-500' };
     };
 
-    const status = getStatusDisplay();
+    const statusDisplay = getStatusDisplay();
 
     return (
         <motion.div
@@ -90,18 +84,29 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking }) => {
             <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 p-6 relative">
                 <div className="flex justify-between items-start">
                     <div>
-                        <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-1">Ride Status</p>
+                        <div className="flex items-center gap-2 mb-1">
+                            <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Ride Status</p>
+                            {/* Live Polling Indicator */}
+                            {isPolling && (
+                                <div className="flex items-center gap-1 px-2 py-0.5 bg-emerald-500/10 rounded-full">
+                                    <Radio size={10} className="text-emerald-500 animate-pulse" />
+                                    <span className="text-[10px] font-medium text-emerald-600">LIVE</span>
+                                </div>
+                            )}
+                        </div>
                         <div className="flex items-center gap-2">
                             <span className="relative flex h-3 w-3">
-                                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${status.color} opacity-75`}></span>
-                                <span className={`relative inline-flex rounded-full h-3 w-3 ${status.color}`}></span>
+                                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${statusDisplay.color} opacity-75`}></span>
+                                <span className={`relative inline-flex rounded-full h-3 w-3 ${statusDisplay.color}`}></span>
                             </span>
-                            <h2 className="text-xl font-bold text-slate-800">{status.text}</h2>
+                            <h2 className="text-xl font-bold text-slate-800">{statusDisplay.text}</h2>
                         </div>
                     </div>
                     <button
                         onClick={handleRefresh}
-                        className={`p-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 shadow-sm ${refreshing ? 'animate-spin' : ''}`}
+                        disabled={refreshing}
+                        className={`p-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 shadow-sm transition-all ${refreshing ? 'animate-spin opacity-50' : ''}`}
+                        title="Refresh now"
                     >
                         <RefreshCw size={18} className="text-emerald-600" />
                     </button>
