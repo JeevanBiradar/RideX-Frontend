@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { updateCustomerProfile, getCustomerProfile, getCustomerBookingHistory } from '../services/api';
-import { Car, Star, CreditCard, Pencil, MapPin, Mail, User } from 'lucide-react';
+import { Car, Star, CreditCard, MapPin, User } from 'lucide-react';
 
 const CustomerProfile = ({ customerData, onBack, onUpdate, mobile }) => {
     const [isEditing, setIsEditing] = useState(false);
@@ -41,7 +41,7 @@ const CustomerProfile = ({ customerData, onBack, onUpdate, mobile }) => {
 
                 setFormData({
                     name: data.name || '',
-                    email: data.mail || '', 
+                    email: data.mail || '',
                     age: data.age || '',
                     gender: data.gender || 'Male',
                     currentLoc: data.currentLoc || ''

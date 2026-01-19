@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getAvailableVehicles, bookRide, registerCustomer, checkCustomerStatus, getCustomerBookingHistory, getCityFromCoordinates } from './services/api';
 import CustomerProfile from './components/CustomerProfile';
 import LoginStep from './components/LoginStep';
@@ -16,7 +16,6 @@ const STEPS = {
   VEHICLES: 2,
   SUCCESS: 3,
   TRACKING: 4,
-  REGISTER: 5,
   REGISTER: 5,
   HISTORY: 6,
   PROFILE: 7
@@ -73,9 +72,12 @@ const RideBooking = ({ onBack }) => {
   // ============ TRACKING POLLING (runs in parent to avoid stale closures) ============
   const [isPolling, setIsPolling] = useState(false);
 
+  // Use ref to track booking ID to prevent infinite loops
+  const activeBookingIdRef = useRef(null);
+
   // Refresh booking data - used by both polling and manual refresh
   const refreshBooking = useCallback(async () => {
-    if (!mobile || !activeBooking) return;
+    if (!mobile) return;
 
     try {
       const res = await checkCustomerStatus(mobile);
@@ -83,16 +85,18 @@ const RideBooking = ({ onBack }) => {
 
       if (data?.activeBooking) {
         setActiveBooking(data.activeBooking);
+        activeBookingIdRef.current = data.activeBooking.id || data.activeBooking.bookingId;
       } else {
         // No active booking - ride ended
         setActiveBooking(null);
+        activeBookingIdRef.current = null;
         setStep(STEPS.SEARCH);
         showModal('info', 'Ride Ended', 'Your ride has been completed.');
       }
     } catch (err) {
       console.error('Refresh error:', err);
     }
-  }, [mobile, activeBooking]);
+  }, [mobile]);
 
   // Polling effect - runs when on TRACKING step
   useEffect(() => {
@@ -111,6 +115,8 @@ const RideBooking = ({ onBack }) => {
       return;
     }
 
+    // Store booking ID in ref for comparison
+    activeBookingIdRef.current = activeBooking.id || activeBooking.bookingId;
     setIsPolling(true);
 
     const poll = async () => {
@@ -119,11 +125,21 @@ const RideBooking = ({ onBack }) => {
         const data = res.data?.data;
 
         if (data?.activeBooking) {
-          // Update state directly - this will cause re-render with new data
-          setActiveBooking(data.activeBooking);
+          // Only update if data actually changed (compare by ID and status)
+          const newBooking = data.activeBooking;
+
+          // Update state - React will only re-render if values changed
+          setActiveBooking(prev => {
+            // Deep compare to avoid unnecessary re-renders
+            if (JSON.stringify(prev) !== JSON.stringify(newBooking)) {
+              return newBooking;
+            }
+            return prev;
+          });
         } else {
           // Ride ended
           setActiveBooking(null);
+          activeBookingIdRef.current = null;
           setStep(STEPS.SEARCH);
           showModal('info', 'Ride Ended', 'Your ride has been completed.');
         }
@@ -132,16 +148,16 @@ const RideBooking = ({ onBack }) => {
       }
     };
 
-    // Poll immediately, then every 5 seconds
-    poll();
+    // Start polling after initial delay (don't poll immediately to avoid double fetch)
     const intervalId = setInterval(poll, 5000);
 
     return () => {
       clearInterval(intervalId);
       setIsPolling(false);
     };
-    
-  }, [step, activeBooking?.status, mobile]);
+    // Only re-create interval when step, mobile, or booking ID changes (not the whole object)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, mobile, activeBooking?.id, activeBooking?.bookingId, activeBooking?.status]);
   // ============ END TRACKING POLLING ============
 
 
@@ -311,19 +327,19 @@ const RideBooking = ({ onBack }) => {
     }
   };
 
-  // --- 2. SEARCH RIDES ---
+  // 2. SEARCH RIDES 
   const handleSearch = async (e) => {
     e.preventDefault();
     setLoading(true);
     setErrorMsg('');
 
-    // SAFETY CHECK: Verify no active booking before searching
+    // Verify no active booking before searching
     try {
       const statusRes = await checkCustomerStatus(mobile);
       if (statusRes.data.data.activeBooking) {
         setActiveBooking(statusRes.data.data.activeBooking);
         setStep(STEPS.TRACKING);
-        return; // STOP SEARCH
+        return;
       }
     } catch (err) {
       // Ignore error here, proceed to search
@@ -331,7 +347,6 @@ const RideBooking = ({ onBack }) => {
 
     try {
       const response = await getAvailableVehicles(mobile, formData.destination, formData.source);
-      // ... existing code ...
       const backendData = response.data.data;
       const list = backendData?.availabeVehicles || backendData?.availableVehicles;
 
@@ -350,10 +365,9 @@ const RideBooking = ({ onBack }) => {
     }
   };
 
-  // ...
+
 
   // Render part
-
   const handleRegister = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -403,7 +417,7 @@ const RideBooking = ({ onBack }) => {
     }
   };
 
-  // --- 4. BOOKING ---
+  // 4. BOOKING
   const handleBook = async (vehicleItem) => {
     setLoading(true);
     try {
