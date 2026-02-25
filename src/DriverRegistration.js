@@ -72,7 +72,6 @@ const DriverPortal = ({ onBack }) => {
 
         if (data) {
           // Only update driver data (ride info, earnings, etc.)
-          // DON'T update isOnline - that should only change on manual toggle
           setDriverData(data);
         }
       } catch (err) {
@@ -88,9 +87,9 @@ const DriverPortal = ({ onBack }) => {
       clearInterval(intervalId);
       setIsPolling(false);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [step, mobile, isOnline, driverData?.currentRide?.status]);
-  // ============ END POLLING ============
+  //END POLLING
 
 
   // Helper for QR
@@ -134,7 +133,7 @@ const DriverPortal = ({ onBack }) => {
     }
   };
 
-  // --- 1. HANDLE COMPLETE RIDE ---
+  // 1. HANDLE COMPLETE RIDE 
   // Trigger Confirmation Modal
   const handleCompleteRide = () => {
     if (!driverData?.currentRide) return;
@@ -144,7 +143,7 @@ const DriverPortal = ({ onBack }) => {
   // Actual API Call after Confirmation
   const confirmEndRide = async () => {
     setLoading(true);
-    setShowConfirmEnd(false); // Close confirm, show loader if needed
+    setShowConfirmEnd(false);
     try {
       const fare = driverData.currentRide.fare;
       await completeRide(driverData.currentRide.bookingId);
@@ -171,7 +170,7 @@ const DriverPortal = ({ onBack }) => {
     setStep(1); // Go to Dashboard
   };
 
-  // --- 2. LOGIN / STATUS CHECK ---
+  // 2. LOGIN / STATUS CHECK 
   const handleCheckStatus = async (e) => {
     if (e) e.preventDefault();
     setLoading(true);
@@ -209,11 +208,9 @@ const DriverPortal = ({ onBack }) => {
       }
 
       if (status === 404 || message.toLowerCase().includes('not found')) {
-        // Driver not found -> Pre-fill mobile and go to Register
         setFormData(prev => ({ ...prev, mobileNo: mobile, password: password }));
         setStep(3);
       } else if (status === 401) {
-        // Check if it's "user not found" vs "bad credentials"
         if (message.toLowerCase().includes('not found') || message.toLowerCase().includes('register')) {
           setFormData(prev => ({ ...prev, mobileNo: mobile, password: password }));
           setStep(3);
@@ -230,17 +227,16 @@ const DriverPortal = ({ onBack }) => {
     }
   };
 
-  // --- 3. HELPERS ---
+  // 3. HELPERS
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
-    // Clear field error when user starts typing
     if (fieldErrors[name]) {
       setFieldErrors(prev => ({ ...prev, [name]: null }));
     }
   };
 
-  // --- Helper for Respond (Accept/Reject)
+  // Helper for Respond (Accept/Reject)
   const handleRespond = async (bookingId, accepted) => {
     setLoading(true);
     try {
@@ -258,6 +254,7 @@ const DriverPortal = ({ onBack }) => {
     }
   };
 
+  // 4. DETECT LOCATION
   const detectLocation = () => {
     if (navigator.geolocation) {
       setFormData(prev => ({ ...prev, locationName: 'Locating...' }));
@@ -291,17 +288,17 @@ const DriverPortal = ({ onBack }) => {
   };
 
 
-  // --- 4. SUBMIT REGISTRATION ---
+  // 4. SUBMIT REGISTRATION
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-    setFieldErrors({});  // Clear previous errors
+    setFieldErrors({});
 
     try {
       const payload = {
         ...formData,
-        licenceNo: formData.licenseNo, // Key match fix for backend
+        licenceNo: formData.licenseNo,
         age: parseInt(formData.age),
         mobileNo: parseInt(formData.mobileNo),
         capacity: parseInt(formData.capacity),
@@ -320,7 +317,6 @@ const DriverPortal = ({ onBack }) => {
 
       // Handle validation errors (400 Bad Request)
       if (status === 400 && data?.data) {
-        // Map backend field names to frontend field names if needed
         const mappedErrors = { ...data.data };
         if (mappedErrors.licenceNo) {
           mappedErrors.licenseNo = mappedErrors.licenceNo;
@@ -335,7 +331,7 @@ const DriverPortal = ({ onBack }) => {
     }
   };
 
-  // --- RENDERERS ---
+  // 5. RENDERERS
 
   // STEP 0: LOGIN
   const renderLogin = () => (
@@ -391,7 +387,7 @@ const DriverPortal = ({ onBack }) => {
     </motion.div>
   );
 
-  // STEP 1: DASHBOARD (Unified View)
+  // STEP 1: DASHBOARD
   const renderDashboard = () => {
     const ride = driverData?.currentRide;
     const isUpi = ride?.paymentType === 'UPI';
@@ -439,7 +435,7 @@ const DriverPortal = ({ onBack }) => {
           </div>
         </div>
 
-        {/* --- DYNAMIC MIDDLE SECTION --- */}
+        {/* DYNAMIC MIDDLE SECTION */}
         {ride ? (
           ride.status === 'PENDING_APPROVAL' ? (
             /* CASE A: NEW REQUEST */

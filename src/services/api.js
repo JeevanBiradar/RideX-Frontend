@@ -1,6 +1,5 @@
 import axios from 'axios';
 
-// Environment-aware API URL
 // Development (npm start): http://localhost:8080
 // Production (npm run build): https://ridex.up.railway.app
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
@@ -132,7 +131,7 @@ export const updateCustomerProfile = async (customerData) => {
   return axios.put(`${API_URL}/customer/update`, customerData);
 };
 
-// Get Customer Profile (Direct Entity)
+// Get Customer Profile 
 export const getCustomerProfile = async (mobile) => {
   return axios.get(`${API_URL}/customer/profile`, {
     params: { mobileNo: mobile }

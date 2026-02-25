@@ -6,7 +6,7 @@ import AlertModal from './AlertModal';
 
 // TrackingStep - Just displays the booking data it receives as props
 // Polling is handled by the parent (RideBooking) to avoid stale closure issues
-const TrackingStep = ({ activeBooking, setStep, setActiveBooking, isPolling, onRefresh }) => {
+const TrackingStep = ({ activeBooking, setStep, setActiveBooking, isPolling, onRefresh, onUserCancel }) => {
     const [refreshing, setRefreshing] = useState(false);
 
     // Modal State
@@ -49,6 +49,9 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking, isPolling, onR
     };
 
     const confirmCancel = async () => {
+        // Set flag FIRST to prevent 'Ride Ended' popup from polling
+        if (onUserCancel) onUserCancel();
+
         try {
             const res = await cancelBooking(activeBooking.bookingId || activeBooking.id);
             showModal('success', 'Cancelled', res.data.data, () => {
@@ -63,7 +66,7 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking, isPolling, onR
     // Status Display
     const getStatusDisplay = () => {
         const s = activeBooking?.status;
-        if (s === 'PENDING_APPROVAL') return { text: 'Finding Driver...', color: 'bg-amber-500' };
+        if (s === 'PENDING_APPROVAL') return { text: 'Awaiting Response...', color: 'bg-amber-500' };
         if (s === 'CONFIRMED') return { text: 'Driver Coming', color: 'bg-emerald-500' };
         if (s === 'IN_TRIP') return { text: 'On Trip', color: 'bg-blue-500' };
         if (s === 'COMPLETED') return { text: 'Ride Ended', color: 'bg-slate-500' };
@@ -115,22 +118,44 @@ const TrackingStep = ({ activeBooking, setStep, setActiveBooking, isPolling, onR
 
             <div className="p-6 space-y-5">
 
-                {/* Driver Card */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-4">
-                    <div className="w-14 h-14 bg-slate-200 rounded-full flex items-center justify-center">
-                        <User size={28} className="text-slate-500" />
+                {/* Driver Card - Shows driver details with appropriate status indicator */}
+                <div className={`p-4 rounded-2xl flex items-center gap-4 ${activeBooking?.status === 'PENDING_APPROVAL' ? 'bg-amber-50 border-2 border-amber-200' : 'bg-slate-50 border border-slate-100'}`}>
+                    <div className={`w-14 h-14 rounded-full flex items-center justify-center relative ${activeBooking?.status === 'PENDING_APPROVAL' ? 'bg-amber-100' : 'bg-slate-200'}`}>
+                        <User size={28} className={activeBooking?.status === 'PENDING_APPROVAL' ? 'text-amber-600' : 'text-slate-500'} />
+                        {/* Spinning border for pending status */}
+                        {activeBooking?.status === 'PENDING_APPROVAL' && (
+                            <span className="absolute inset-0 rounded-full border-2 border-amber-400 border-t-transparent animate-spin"></span>
+                        )}
                     </div>
                     <div className="flex-1">
-                        <h3 className="text-lg font-bold text-slate-800">{activeBooking?.drivername || 'Finding Driver...'}</h3>
+                        <div className="flex items-center gap-2">
+                            <h3 className="text-lg font-bold text-slate-800">{activeBooking?.drivername || 'Driver'}</h3>
+                            {/* Pending Badge */}
+                            {activeBooking?.status === 'PENDING_APPROVAL' && (
+                                <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500 text-white rounded-full uppercase">Pending</span>
+                            )}
+                        </div>
                         <p className="text-sm text-slate-500">{activeBooking?.vehicleNo}</p>
                         <div className="flex items-center gap-1 mt-1">
-                            <ShieldCheck size={12} className="text-emerald-500" />
-                            <span className="text-xs text-emerald-600 font-medium">Verified Driver</span>
+                            {activeBooking?.status === 'PENDING_APPROVAL' ? (
+                                <>
+                                    <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse"></span>
+                                    <span className="text-xs text-amber-600 font-medium">Waiting for driver to accept...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <ShieldCheck size={12} className="text-emerald-500" />
+                                    <span className="text-xs text-emerald-600 font-medium">Verified Driver</span>
+                                </>
+                            )}
                         </div>
                     </div>
-                    <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center cursor-pointer hover:bg-emerald-200 transition-colors">
-                        <Phone size={18} className="text-emerald-600" />
-                    </div>
+                    {/* Phone button - only show after driver accepts */}
+                    {activeBooking?.status !== 'PENDING_APPROVAL' && (
+                        <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center cursor-pointer hover:bg-emerald-200 transition-colors">
+                            <Phone size={18} className="text-emerald-600" />
+                        </div>
+                    )}
                 </div>
 
                 {/* Route */}

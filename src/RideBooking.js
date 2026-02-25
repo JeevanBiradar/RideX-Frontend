@@ -75,6 +75,9 @@ const RideBooking = ({ onBack }) => {
   // Use ref to track booking ID to prevent infinite loops
   const activeBookingIdRef = useRef(null);
 
+  // Track if user initiated cancellation (to avoid showing 'Ride Ended' popup)
+  const userCancelledRef = useRef(false);
+
   // Refresh booking data - used by both polling and manual refresh
   const refreshBooking = useCallback(async () => {
     if (!mobile) return;
@@ -91,7 +94,11 @@ const RideBooking = ({ onBack }) => {
         setActiveBooking(null);
         activeBookingIdRef.current = null;
         setStep(STEPS.SEARCH);
-        showModal('info', 'Ride Ended', 'Your ride has been completed.');
+        // Only show popup if user didn't cancel it themselves
+        if (!userCancelledRef.current) {
+          showModal('info', 'Ride Ended', 'Your ride has been completed.');
+        }
+        userCancelledRef.current = false; // Reset the flag
       }
     } catch (err) {
       console.error('Refresh error:', err);
@@ -141,7 +148,11 @@ const RideBooking = ({ onBack }) => {
           setActiveBooking(null);
           activeBookingIdRef.current = null;
           setStep(STEPS.SEARCH);
-          showModal('info', 'Ride Ended', 'Your ride has been completed.');
+          // Only show popup if user didn't cancel it themselves
+          if (!userCancelledRef.current) {
+            showModal('info', 'Ride Ended', 'Your ride has been completed.');
+          }
+          userCancelledRef.current = false; // Reset the flag
         }
       } catch (err) {
         console.error('Polling error:', err);
@@ -539,6 +550,7 @@ const RideBooking = ({ onBack }) => {
           setActiveBooking={setActiveBooking}
           isPolling={isPolling}
           onRefresh={refreshBooking}
+          onUserCancel={() => { userCancelledRef.current = true; }}
         />
       )}
       {step === STEPS.REGISTER && (
