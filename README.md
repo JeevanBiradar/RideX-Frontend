@@ -1,70 +1,241 @@
-# Getting Started with Create React App
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react" alt="React 19"/>
+  <img src="https://img.shields.io/badge/TailwindCSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css" alt="Tailwind CSS"/>
+  <img src="https://img.shields.io/badge/Framer%20Motion-12-FF0055?style=for-the-badge&logo=framer" alt="Framer Motion"/>
+  <img src="https://img.shields.io/badge/Axios-HTTP-5A29E4?style=for-the-badge&logo=axios" alt="Axios"/>
+  <img src="https://img.shields.io/badge/Deploy-Vercel-000000?style=for-the-badge&logo=vercel" alt="Vercel"/>
+</p>
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+<h1 align="center">🚗 RideX — Frontend</h1>
 
-## Available Scripts
+<p align="center">
+  <b>A modern, animated ride-hailing web app built with React 19, Tailwind CSS, and Framer Motion. Deployed on Vercel.</b>
+</p>
 
-In the project directory, you can run:
+---
 
-### `npm start`
+## 📖 Overview
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+RideX Frontend is the user-facing web application for the RideX ride-hailing platform. It provides a polished, mobile-responsive experience for both **customers** (booking rides) and **drivers** (registering & managing trips). The UI features a flowing dots background, glassmorphism cards, smooth page transitions, and a multi-step booking flow — all powered by React 19 and Framer Motion.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+---
 
-### `npm test`
+## ✨ Features
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+| Category | Feature |
+|---|---|
+| **🏠 Landing Page** | Hero section with animated floating cards, CTA for customer & driver flows |
+| **🔐 Auth Flow** | Login with mobile & password, customer/driver registration with validation |
+| **📍 Ride Booking** | Multi-step flow: Login → Search (source/destination) → Vehicle Selection → Tracking → Success |
+| **🚘 Vehicle Selection** | Grid of available vehicles with fare, distance, and ETA details |
+| **📡 Real-time Tracking** | Live booking status polling — waiting for driver, OTP verification, on-trip |
+| **💳 UPI Payments** | QR code generation for seamless UPI payments |
+| **📜 Booking History** | Full ride history with status badges and fare details |
+| **👤 Customer Profile** | View & edit profile (name, email, address) |
+| **🚗 Driver Registration** | Complete driver + vehicle registration form |
+| **🎨 Premium UI** | Flowing dots background, glassmorphism, micro-animations, responsive design |
+| **🔔 Alert Modals** | Context-aware modals for errors, success, and confirmations |
 
-### `npm run build`
+---
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## 🏗️ Project Structure
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```
+ridex-frontend/
+├── public/
+│   └── index.html
+│
+├── src/
+│   ├── App.js                    # Root — state-based routing (landing/customer/driver)
+│   ├── App.css                   # App-level styles
+│   ├── index.js                  # React entry point
+│   ├── index.css                 # Global styles — dots background, animations, glassmorphism
+│   │
+│   ├── LandingPage.js            # Hero section with floating cards & CTAs
+│   ├── RideBooking.js            # Multi-step customer booking flow
+│   ├── DriverRegistration.js     # Driver + vehicle registration form
+│   │
+│   ├── components/
+│   │   ├── LoginStep.js          # Login form (mobile + password)
+│   │   ├── RegistrationStep.js   # Customer registration form
+│   │   ├── SearchStep.js         # Source/destination search with geolocation
+│   │   ├── VehicleGrid.js        # Available vehicles display grid
+│   │   ├── TrackingStep.js       # Real-time ride tracking with status updates
+│   │   ├── SuccessStep.js        # Ride completion with receipt
+│   │   ├── BookingHistoryStep.js # Past rides list with details
+│   │   ├── CustomerProfile.js    # Profile view & edit
+│   │   ├── PaymentDropdown.js    # UPI QR payment modal
+│   │   ├── AlertModal.js         # Reusable alert/confirmation modal
+│   │   └── ReceiptRow.js         # Receipt line item component
+│   │
+│   └── services/
+│       └── api.js                # Axios API layer — all backend calls + JWT interceptor
+│
+├── .env.development              # Local API URL (http://localhost:8080)
+├── .env.production               # Production API URL (Render)
+├── tailwind.config.js            # Tailwind CSS configuration
+├── postcss.config.js             # PostCSS config
+└── package.json                  # Dependencies & scripts
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+---
 
-### `npm run eject`
+## 🧭 Application Flow
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```mermaid
+graph TD
+    A[Landing Page] -->|Book a Ride| B[Customer Flow]
+    A -->|Join as Driver| C[Driver Registration]
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+    B --> D{Logged In?}
+    D -->|No| E[Login / Register]
+    D -->|Yes| F[Search Step]
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+    E --> F
+    F -->|Enter Source & Destination| G[Vehicle Grid]
+    G -->|Select Vehicle| H[Booking Created]
+    H --> I[Tracking Step]
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+    I -->|Driver Accepts| J[OTP Verification]
+    J --> K[On Trip]
+    K --> L[Ride Completed]
+    L --> M[Payment / Receipt]
+    M --> N[Success Step]
 
-## Learn More
+    I -->|Driver Rejects| O[Reassign / Cancel]
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+    C --> P[Driver + Vehicle Form]
+    P --> Q[Registration Complete]
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+---
 
-### Code Splitting
+## 🔌 API Integration
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+All API calls are centralized in `src/services/api.js` using **Axios** with a JWT interceptor. Auth endpoints (`/auth/*`) skip the token to allow login/register without authentication.
 
-### Analyzing the Bundle Size
+| Function | Endpoint | Description |
+|----------|----------|-------------|
+| `loginUser` | `POST /auth/login` | Login → receive JWT |
+| `registerCustomer` | `POST /auth/register/customer` | Create customer account |
+| `registerDriver` | `POST /auth/register/driver` | Create driver + vehicle |
+| `checkCustomerStatus` | `GET /bookings/customer/status` | Poll active booking status |
+| `getAvailableVehicles` | `GET /driver/available-vehicles` | Fetch route vehicles & fares |
+| `bookRide` | `POST /bookings/book` | Create a new booking |
+| `respondToBooking` | `POST /bookings/respond` | Driver accept/reject |
+| `verifyOtp` | `POST /bookings/verify-otp` | Verify ride start OTP |
+| `completeRide` | `POST /bookings/completebooking` | Mark ride complete |
+| `cancelBooking` | `POST /bookings/cancel` | Cancel active booking |
+| `generateUpiQr` | `GET /bookings/payment/upi` | Get UPI QR for payment |
+| `getCustomerBookingHistory` | `GET /bookings/history/customer` | Fetch ride history |
+| `getCityFromCoordinates` | `GET /api/location/reverse` | Reverse geocode location |
+| `getCustomerProfile` | `GET /customer/profile` | Get profile details |
+| `updateCustomerProfile` | `PUT /customer/update` | Update profile |
+| `checkDriverStatus` | `GET /bookings/driver/status` | Poll driver booking status |
+| `toggleDriverAvailability` | `PUT /driver/status` | Set online/offline |
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+---
 
-### Making a Progressive Web App
+## 🚀 Getting Started
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+### Prerequisites
 
-### Advanced Configuration
+- **Node.js 18+** and **npm**
+- RideX backend running (see [RideX Backend](https://github.com/JeevanBiradar/RideX))
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+### 1. Clone the Repository
 
-### Deployment
+```bash
+git clone https://github.com/JeevanBiradar/RideX-Frontend.git
+cd RideX-Frontend
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+### 2. Install Dependencies
 
-### `npm run build` fails to minify
+```bash
+npm install
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+### 3. Configure Environment
+
+The app uses environment-specific API URLs:
+
+| File | URL | Used When |
+|------|-----|-----------|
+| `.env.development` | `http://localhost:8080` | `npm start` |
+| `.env.production` | `https://ridexwebservice.onrender.com` | `npm run build` |
+
+To change the API URL, edit the appropriate `.env.*` file:
+
+```env
+REACT_APP_API_URL=http://localhost:8080
+```
+
+### 4. Start Development Server
+
+```bash
+npm start
+```
+
+The app will open at **`http://localhost:3000`**
+
+### 5. Build for Production
+
+```bash
+npm run build
+```
+
+The optimized build will be output to the `build/` directory.
+
+---
+
+## 🎨 Design System
+
+### Styling Stack
+
+- **Tailwind CSS 3.4** — Utility-first styling
+- **Custom CSS** (`index.css`) — Flowing dots background, glassmorphism cards, gradients
+- **Framer Motion** — Page transitions, card animations, micro-interactions
+- **Lucide React** — Consistent icon library (Car, MapPin, ArrowRight, etc.)
+
+### Key Visual Elements
+
+| Element | Implementation |
+|---------|----------------|
+| **Flowing Dots Background** | 3-layer animated dot grid with theme-based colors |
+| **Glassmorphism Cards** | `backdrop-blur`, semi-transparent backgrounds, subtle borders |
+| **Gradient Text** | Custom `text-gradient-customer` and driver variants |
+| **Floating Cards** | CSS `@keyframes` float animation with staggered delays |
+| **Theme Switching** | Dynamic dot colors: green (customer), orange (driver), neutral (landing) |
+
+---
+
+## ☁️ Deployment
+
+The frontend is deployed on **[Vercel](https://vercel.com)**:
+
+- **Build Command**: `npm run build`
+- **Output Directory**: `build`
+- **Framework**: Create React App
+
+**Live URL**: `https://ride-x-frontend-htc5.vercel.app`
+
+---
+
+## 🤝 Related Repositories
+
+| Project | Link |
+|---------|------|
+| **RideX Backend** | [github.com/JeevanBiradar/RideX](https://github.com/JeevanBiradar/RideX) |
+
+---
+
+## 📝 License
+
+This project is open source and available under the [MIT License](LICENSE).
+
+---
+
+<p align="center">
+  Built with ❤️ by <b>Jeevan Biradar</b>
+</p>
